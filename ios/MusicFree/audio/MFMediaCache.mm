@@ -183,6 +183,25 @@
     return result;
 }
 
+- (long long)contiguousEndForKey:(NSString *)key fromOffset:(long long)offset {
+    if (offset < 0) return offset;
+    __block long long end = offset;
+    dispatch_sync(self.queue, ^{
+        MFCacheEntry *e = self.entries[key];
+        if (!e) return;
+        for (NSValue *v in e.ranges) {
+            NSRange r = v.rangeValue;
+            long long start = (long long)r.location;
+            long long max = (long long)NSMaxRange(r);
+            if (start <= offset && offset < max) {
+                end = max;
+                return;
+            }
+        }
+    });
+    return end;
+}
+
 - (BOOL)contentInfoForKey:(NSString *)key length:(long long *)outLength type:(NSString *_Nullable *_Nullable)outType {
     __block BOOL has = NO;
     __block long long length = 0;

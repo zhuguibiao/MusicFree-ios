@@ -19,6 +19,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 请求 [offset, offset+length) 完全命中缓存则返回数据，否则 nil（miss→走网络）
 - (nullable NSData *)cachedDataForKey:(NSString *)key offset:(long long)offset length:(NSInteger)length;
 
+/// 查询从 offset 起已连续缓存的区间终点（未命中返回 offset）
+- (long long)contiguousEndForKey:(NSString *)key fromOffset:(long long)offset;
+
 /// 内容信息（首次网络响应后 store，供 contentInformationRequest 复用、命中时免联网）
 - (BOOL)contentInfoForKey:(NSString *)key
                    length:(long long *)outLength

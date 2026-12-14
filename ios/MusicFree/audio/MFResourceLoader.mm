@@ -28,15 +28,21 @@ NSString *const MFPlaceholderPrefix = @"musicfree://resolve/";
 @property(nonatomic, assign) BOOL resolvedCacheByKey;
 /// 字节缓存实际用的键：cacheKey + 解析出的链接摘要（见 MFMediaCache byteKeyForCacheKey:url:）
 @property(nonatomic, copy, nullable) NSString *byteCacheKey;
+/// 当前音源是否已确认支持 HTTP Range（206 Content-Range 或已命中本地分段缓存）
+@property(nonatomic, assign) BOOL byteRangeSupported;
+/// 当前音源已知的完整字节总长（未知时为 0；用于校验 open-ended 流是否被 CDN 提前截断）
+@property(nonatomic, assign) long long expectedTotalLength;
 
 @property(nonatomic, strong) NSMutableArray<AVAssetResourceLoadingRequest *> *waitingForResolve;
-/// 正在按偏移读本地文件的请求（失效时统一结算）
+/// 正在按偏移读本地文件或本地缓存的请求（失效时统一结算）
 @property(nonatomic, strong) NSMutableSet<AVAssetResourceLoadingRequest *> *fileRequests;
 @property(nonatomic, strong) NSURLSession *session;
 /// taskIdentifier → loadingRequest（URLSession 回调侧查）
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, AVAssetResourceLoadingRequest *> *taskToRequest;
 /// loadingRequest → task（取消侧直接查，免 getAllTasks 阻塞）
 @property(nonatomic, strong) NSMapTable<AVAssetResourceLoadingRequest *, NSURLSessionTask *> *requestToTask;
+/// loadingRequest → 连续无进展重试次数（一旦收到新字节即清零）
+@property(nonatomic, strong) NSMapTable<AVAssetResourceLoadingRequest *, NSNumber *> *requestToRetryCount;
 /// taskIdentifier → 下一写入缓存的 offset
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *taskToWriteOffset;
 /// taskIdentifier → 该响应是否可缓存（经 206/Content-Range 校验后置）
@@ -60,6 +66,24 @@ static BOOL MFHasExplicitCookieHeader(NSDictionary<NSString *, NSString *> *head
     return NO;
 }
 
+/// 可通过 Range 断点续连恢复的瞬时网络中断（如 B 站 CDN 长连接中途 -1005 断开）
+static BOOL MFIsTransientNetworkError(NSError *_Nullable error) {
+    if (!error || ![error.domain isEqualToString:NSURLErrorDomain]) return NO;
+    switch (error.code) {
+        case NSURLErrorTimedOut:
+        case NSURLErrorCannotFindHost:
+        case NSURLErrorCannotConnectToHost:
+        case NSURLErrorNetworkConnectionLost:
+        case NSURLErrorDNSLookupFailed:
+        case NSURLErrorResourceUnavailable:
+            return YES;
+        default:
+            return NO;
+    }
+}
+
+static const NSInteger kMFMaxRangeRetries = 3;
+
 @implementation MFResourceLoader
 
 - (instancetype)initWithCacheKey:(NSString *)cacheKey
@@ -78,6 +102,7 @@ static BOOL MFHasExplicitCookieHeader(NSDictionary<NSString *, NSString *> *head
         _fileRequests = [NSMutableSet set];
         _taskToRequest = [NSMutableDictionary dictionary];
         _requestToTask = [NSMapTable strongToStrongObjectsMapTable];
+        _requestToRetryCount = [NSMapTable strongToStrongObjectsMapTable];
         _taskToWriteOffset = [NSMutableDictionary dictionary];
         _taskToCacheable = [NSMutableDictionary dictionary];
         _taskToSniffBuffer = [NSMutableDictionary dictionary];
@@ -106,6 +131,7 @@ static BOOL MFHasExplicitCookieHeader(NSDictionary<NSString *, NSString *> *head
         [self.fileRequests removeAllObjects];
         [self.taskToRequest removeAllObjects];
         [self.requestToTask removeAllObjects];
+        [self.requestToRetryCount removeAllObjects];
         [self.taskToWriteOffset removeAllObjects];
         [self.taskToCacheable removeAllObjects];
         [self.taskToSniffBuffer removeAllObjects];
@@ -143,6 +169,7 @@ static BOOL MFHasExplicitCookieHeader(NSDictionary<NSString *, NSString *> *head
 
 /// 完成/取消某 loadingRequest：断开 task 映射并取消其下载
 - (void)cleanupRequest:(AVAssetResourceLoadingRequest *)request {
+    [self.requestToRetryCount removeObjectForKey:request];
     NSURLSessionTask *task = [self.requestToTask objectForKey:request];
     if (task) {
         [self.requestToTask removeObjectForKey:request];
@@ -458,7 +485,7 @@ static UTType *_Nullable MFResolveAudioTypeFromExtension(NSString *_Nullable raw
 - (void)startTaskForRequest:(AVAssetResourceLoadingRequest *)request {
     AVAssetResourceLoadingDataRequest *dr = request.dataRequest;
 
-    // 缓存优先：内容信息 / 有限区间 命中则直接回、免联网
+    // 缓存优先：内容信息、有限区间及 open-ended 全量请求均先消费磁盘连续缓存前缀；完整命中直接免联网，部分命中仅向网络续抓缺失尾部
     BOOL cacheOn = [self cacheUsable];
     if (cacheOn) {
         if (!dr && request.contentInformationRequest &&
@@ -466,20 +493,69 @@ static UTType *_Nullable MFResolveAudioTypeFromExtension(NSString *_Nullable raw
             [request finishLoading];
             return;
         }
-        if (dr && !dr.requestsAllDataToEndOfResource) {
+        if (dr) {
             long long start = dr.currentOffset;
-            NSInteger len = (NSInteger)(dr.requestedOffset + dr.requestedLength - dr.currentOffset);
-            NSData *cached = len > 0 ? [self.cache cachedDataForKey:self.byteCacheKey offset:start length:len] : nil;
-            if (cached && (!request.contentInformationRequest ||
-                           [self fillContentInfoFromCache:request.contentInformationRequest])) {
-                [dr respondWithData:cached];
-                [request finishLoading];
+            long long cachedEnd = [self.cache contiguousEndForKey:self.byteCacheKey fromOffset:start];
+            if (cachedEnd > start &&
+                (!request.contentInformationRequest ||
+                 [self fillContentInfoFromCache:request.contentInformationRequest])) {
+                self.byteRangeSupported = YES;
+                long long totalLen = 0;
+                BOOL hasInfo = [self.cache contentInfoForKey:self.byteCacheKey length:&totalLen type:nil];
+                if (hasInfo && totalLen > 0) self.expectedTotalLength = totalLen;
+                long long readEnd = !dr.requestsAllDataToEndOfResource
+                    ? MIN(cachedEnd, dr.requestedOffset + dr.requestedLength)
+                    : (hasInfo && totalLen > 0 ? MIN(cachedEnd, totalLen) : cachedEnd);
+                BOOL completeOnEnd = !dr.requestsAllDataToEndOfResource
+                    ? (readEnd >= dr.requestedOffset + dr.requestedLength)
+                    : (hasInfo && totalLen > 0 && readEnd >= totalLen);
+                [self.fileRequests addObject:request];
+                [self pumpCacheForRequest:request end:readEnd completeOnEnd:completeOnEnd];
                 return;
             }
         }
     }
 
-    // 联网抓取
+    [self startNetworkTaskForRequest:request];
+}
+
+/// 分块喂出磁盘已缓存前缀；若已覆盖请求终点则直接完成，否则无缝转入网络从最新 currentOffset 续抓剩余区间
+- (void)pumpCacheForRequest:(AVAssetResourceLoadingRequest *)request
+                        end:(long long)end
+              completeOnEnd:(BOOL)completeOnEnd {
+    static const long long kCacheChunkBytes = 256 * 1024;
+    if (self.invalidated || MFIsSettled(request)) {
+        [self.fileRequests removeObject:request];
+        return;
+    }
+    AVAssetResourceLoadingDataRequest *dr = request.dataRequest;
+    long long offset = dr.currentOffset;
+    NSInteger chunkLen = (NSInteger)MIN(kCacheChunkBytes, end - offset);
+    NSData *chunk = chunkLen > 0 ? [self.cache cachedDataForKey:self.byteCacheKey offset:offset length:chunkLen] : nil;
+    if (chunk.length > 0) {
+        [dr respondWithData:chunk];
+    }
+    if (chunk.length == 0 || dr.currentOffset >= end) {
+        [self.fileRequests removeObject:request];
+        BOOL satisfied = !dr.requestsAllDataToEndOfResource
+            ? (dr.currentOffset >= dr.requestedOffset + dr.requestedLength)
+            : (completeOnEnd && dr.currentOffset >= end);
+        if (satisfied) {
+            [request finishLoading];
+        } else {
+            [self startNetworkTaskForRequest:request];
+        }
+        return;
+    }
+    dispatch_async(self.queue, ^{
+        [self pumpCacheForRequest:request end:end completeOnEnd:completeOnEnd];
+    });
+}
+
+- (void)startNetworkTaskForRequest:(AVAssetResourceLoadingRequest *)request {
+    if (self.invalidated || MFIsSettled(request)) return;
+    AVAssetResourceLoadingDataRequest *dr = request.dataRequest;
+
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:self.resolvedURL];
     if (MFHasExplicitCookieHeader(self.resolvedHeaders)) {
         req.HTTPShouldHandleCookies = NO;
@@ -488,15 +564,17 @@ static UTType *_Nullable MFResolveAudioTypeFromExtension(NSString *_Nullable raw
         [req setValue:v forHTTPHeaderField:k];
     }];
     long long start = 0;
+    BOOL needsInitialInfo = (request.contentInformationRequest &&
+                             request.contentInformationRequest.contentType.length == 0);
     if (dr) {
         start = dr.currentOffset;
         if (dr.requestsAllDataToEndOfResource) {
             [req setValue:[NSString stringWithFormat:@"bytes=%lld-", start] forHTTPHeaderField:@"Range"];
         } else {
             long long end = dr.requestedOffset + dr.requestedLength - 1;
-            // 首包同时携带 contentInformationRequest（常见如 AVPlayer 探针 bytes=0-1）时至少取前 16 字节，
+            // 首包同时携带未填充的 contentInformationRequest（常见如 AVPlayer 探针 bytes=0-1）时至少取前 16 字节，
             // 以便在 CDN 返回 application/octet-stream 且 URL 无后缀时一次往返完成魔数嗅探
-            if (request.contentInformationRequest && start == 0 && end < 15) end = 15;
+            if (needsInitialInfo && start == 0 && end < 15) end = 15;
             [req setValue:[NSString stringWithFormat:@"bytes=%lld-%lld", start, end] forHTTPHeaderField:@"Range"];
         }
     } else {
@@ -507,6 +585,27 @@ static UTType *_Nullable MFResolveAudioTypeFromExtension(NSString *_Nullable raw
     self.taskToWriteOffset[@(task.taskIdentifier)] = @(start);
     [self.requestToTask setObject:task forKey:request];
     [task resume];
+}
+
+/// 按当前 dr.currentOffset 调度一次指数退避 Range 续连重试；不可重试或次数耗尽时返回 NO
+- (BOOL)scheduleRangeRetryIfEligibleForRequest:(AVAssetResourceLoadingRequest *)request {
+    if (self.invalidated || MFIsSettled(request)) return NO;
+    AVAssetResourceLoadingDataRequest *dr = request.dataRequest;
+    long long advanced = dr ? (dr.currentOffset - dr.requestedOffset) : 0;
+    if (advanced > 0 && !self.byteRangeSupported) return NO;
+
+    NSInteger retries = [[self.requestToRetryCount objectForKey:request] integerValue];
+    if (retries >= kMFMaxRangeRetries) return NO;
+    NSInteger nextRetry = retries + 1;
+    [self.requestToRetryCount setObject:@(nextRetry) forKey:request];
+
+    int64_t delayMs = 300LL * (int64_t)nextRetry;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delayMs * NSEC_PER_MSEC), self.queue, ^{
+        if (self.invalidated || MFIsSettled(request)) return;
+        if ([self.requestToTask objectForKey:request] != nil) return;
+        [self startNetworkTaskForRequest:request];
+    });
+    return YES;
 }
 
 /// 缓存命中时填 contentInformationRequest；若旧缓存记的是 public.data 等非媒体泛型，尝试自愈并回写元数据
@@ -531,8 +630,12 @@ static UTType *_Nullable MFResolveAudioTypeFromExtension(NSString *_Nullable raw
         if (allowed) typeId = allowed;
     }
     info.contentType = typeId;
-    if (len > 0) info.contentLength = len;
+    if (len > 0) {
+        info.contentLength = len;
+        self.expectedTotalLength = len;
+    }
     info.byteRangeAccessSupported = YES;
+    self.byteRangeSupported = YES;
     return YES;
 }
 
@@ -555,7 +658,7 @@ didReceiveResponse:(NSURLResponse *)response
             ? ((NSHTTPURLResponse *)response).statusCode : 200;
         long long crStart = -1, crTotal = -1;
         if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
-            NSString *cr = ((NSHTTPURLResponse *)response).allHeaderFields[@"Content-Range"];
+            NSString *cr = [((NSHTTPURLResponse *)response) valueForHTTPHeaderField:@"Content-Range"];
             if (cr) [self parseContentRange:cr start:&crStart total:&crTotal];
         }
         // 校验：能否服务给 AVPlayer + 能否写缓存（防服务器忽略 Range / 错误页污染缓存）
@@ -563,9 +666,12 @@ didReceiveResponse:(NSURLResponse *)response
         if (status == 206) {
             ok = (crStart < 0) || (crStart == expectedStart);   // 起点匹配（或解析不出保守放行）
             cacheable = (crStart == expectedStart);
+            if (ok) self.byteRangeSupported = YES;
+            if (crTotal > 0) self.expectedTotalLength = crTotal;
         } else if (status == 200) {
             ok = (expectedStart == 0);   // 服务器忽略 Range 返全量，仅本就从 0 才可用
             cacheable = ok;
+            if (ok && response.expectedContentLength > 0) self.expectedTotalLength = response.expectedContentLength;
         }
         if (!ok) {
             [request finishLoadingWithError:[NSError errorWithDomain:@"fun.upup.musicfree.audio" code:status
@@ -577,7 +683,8 @@ didReceiveResponse:(NSURLResponse *)response
         BOOL canCache = cacheable && [self cacheUsable];
         NSNumber *taskKey = @(dataTask.taskIdentifier);
         self.taskToCacheable[taskKey] = @(canCache);
-        if (request.contentInformationRequest) {
+        // 仅在尚未填充过 contentInformationRequest 时写入（避免缓存前缀或前次尝试已 respondWithData 后二次篡改）
+        if (request.contentInformationRequest && request.contentInformationRequest.contentType.length == 0) {
             [self fillContentInfo:request.contentInformationRequest fromResponse:response];
             if (request.contentInformationRequest.contentType.length > 0) {
                 if (canCache) {
@@ -636,7 +743,10 @@ didReceiveResponse:(NSURLResponse *)response
             if (remaining <= 0) toRespond = nil;
             else if ((long long)payload.length > remaining) toRespond = [payload subdataWithRange:NSMakeRange(0, (NSUInteger)remaining)];
         }
-        if (toRespond.length) [dr respondWithData:toRespond];
+        if (toRespond.length) {
+            [dr respondWithData:toRespond];
+            [self.requestToRetryCount removeObjectForKey:request];
+        }
         // 有限区间满足即完成、取消多余下载
         if (!dr.requestsAllDataToEndOfResource &&
             dr.currentOffset >= dr.requestedOffset + dr.requestedLength) {
@@ -663,6 +773,10 @@ didCompleteWithError:(nullable NSError *)error {
         if (MFIsSettled(request)) return;
         if (error) {
             if (error.code == NSURLErrorCancelled) return;  // 主动取消/已满足，忽略
+            if (MFIsTransientNetworkError(error) && [self scheduleRangeRetryIfEligibleForRequest:request]) {
+                return;
+            }
+            [self.requestToRetryCount removeObjectForKey:request];
             [request finishLoadingWithError:error];
         } else {
             if (sniffBuf.length > 0) {
@@ -677,10 +791,27 @@ didCompleteWithError:(nullable NSError *)error {
                             toRespond = [sniffBuf subdataWithRange:NSMakeRange(0, (NSUInteger)remaining)];
                         }
                     }
-                    if (toRespond.length) [dr respondWithData:toRespond];
+                    if (toRespond.length) {
+                        [dr respondWithData:toRespond];
+                        [self.requestToRetryCount removeObjectForKey:request];
+                    }
                 }
             }
-            [request finishLoading];  // all-data 请求下到 EOF
+            AVAssetResourceLoadingDataRequest *dr = request.dataRequest;
+            // 若 open-ended 请求已知完整长度却被 CDN 提前 EOF 截断，禁止当作完整流结束（否则 CoreMedia 会将时长坍缩到已收分片并卡死）
+            if (dr && dr.requestsAllDataToEndOfResource && self.expectedTotalLength > 0 &&
+                dr.currentOffset < self.expectedTotalLength) {
+                if ([self scheduleRangeRetryIfEligibleForRequest:request]) {
+                    return;
+                }
+                [self.requestToRetryCount removeObjectForKey:request];
+                [request finishLoadingWithError:[NSError errorWithDomain:NSURLErrorDomain
+                                                                    code:NSURLErrorNetworkConnectionLost
+                                                                userInfo:@{NSLocalizedDescriptionKey: @"truncated audio stream"}]];
+                return;
+            }
+            [self.requestToRetryCount removeObjectForKey:request];
+            [request finishLoading];  // all-data 请求完整下到 EOF
         }
     });
 }
@@ -723,7 +854,7 @@ didCompleteWithError:(nullable NSError *)error {
     info.byteRangeAccessSupported = NO;
     if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
-        NSString *contentRange = http.allHeaderFields[@"Content-Range"];
+        NSString *contentRange = [http valueForHTTPHeaderField:@"Content-Range"];
         if (contentRange) {
             // "bytes start-end/total" → 取 total 作全长
             NSRange slash = [contentRange rangeOfString:@"/"];
