@@ -4,6 +4,7 @@
 //
 
 #import "MFAudioEngine.h"
+#import "MFAudioEqualizer.h"
 #import "MFResourceLoader.h"
 #import "MFMediaCache.h"
 #import <AVFoundation/AVFoundation.h>
@@ -531,6 +532,40 @@ static const void *kMFReportedAsCurrentKey = &kMFReportedAsCurrentKey;  // 该�
     }];
 }
 
+#pragma mark - 均衡器
+
+- (void)eqBandsWithCompletion:(void (^)(NSArray<NSDictionary<NSString *, NSNumber *> *> *bands))completion {
+    [self runOnMain:^{
+        completion([[MFAudioEqualizer shared] bands]);
+    }];
+}
+
+- (void)eqSetBandIndex:(NSInteger)index millibel:(NSInteger)millibel completion:(void (^)(BOOL written))completion {
+    [self runOnMain:^{
+        completion([[MFAudioEqualizer shared] setBandIndex:index gainMillibel:millibel]);
+    }];
+}
+
+- (void)eqSetEnabled:(BOOL)enabled completion:(void (^)(void))completion {
+    [self runOnMain:^{
+        [[MFAudioEqualizer shared] setEnabled:enabled];
+        completion();
+    }];
+}
+
+- (void)eqPresetsWithCompletion:(void (^)(NSArray<NSString *> *presets))completion {
+    [self runOnMain:^{
+        completion([[MFAudioEqualizer shared] presets]);
+    }];
+}
+
+- (void)eqUsePreset:(NSString *)name completion:(void (^)(void))completion {
+    [self runOnMain:^{
+        [[MFAudioEqualizer shared] usePreset:name];
+        completion();
+    }];
+}
+
 #pragma mark - 观察与状态
 
 - (void)attachObserversForItem:(AVPlayerItem *)item slot:(MFSlotItem *)slot {
@@ -578,10 +613,15 @@ static const void *kMFReportedAsCurrentKey = &kMFReportedAsCurrentKey;  // 该�
         [self runOnMain:^{
             // 切到新 current：立即按其 status 复位 loading/error（补发已就绪/已失败）
             AVPlayerItem *cur = self.player.currentItem;
-            if (cur.status == AVPlayerItemStatusReadyToPlay) self.loading = NO;
-            else if (cur.status == AVPlayerItemStatusFailed) { self.errored = YES; self.loading = NO; }
-            // 曲终通知先于 currentItem 推进时，晋升的失败项要在这里补报；槽头已前移到它才报，保证 JS 先收到 onAudioEnd
             MFSlotItem *curSlot = cur ? objc_getAssociatedObject(cur, kMFSlotKey) : nil;
+            if (cur.status == AVPlayerItemStatusReadyToPlay) {
+                [[MFAudioEqualizer shared] attachToPlayerItemIfNeeded:cur isHLS:[curSlot.streamType isEqualToString:@"hls"]];
+                self.loading = NO;
+            } else if (cur.status == AVPlayerItemStatusFailed) {
+                self.errored = YES;
+                self.loading = NO;
+            }
+            // 曲终通知先于 currentItem 推进时，晋升的失败项要在这里补报；槽头已前移到它才报，保证 JS 先收到 onAudioEnd
             if (curSlot && curSlot == self.slots.firstObject) [self reportCurrentFailureIfNeeded:cur slot:curSlot];
             [self emitState];
             [self maybeEmitStarted];  // 无缝晋升后 currentItem 确实已切换且在播 → 补发新曲 started
@@ -602,9 +642,14 @@ static const void *kMFReportedAsCurrentKey = &kMFReportedAsCurrentKey;  // 该�
                                           code:[self bucketErrorCode:it.error]
                                        message:(it.error.localizedDescription ?: @"playback error")];
                 }
-            } else if (it.status == AVPlayerItemStatusReadyToPlay && it == self.player.currentItem) {
-                self.loading = NO;
-                [self maybeEmitStarted];  // 就绪晚于 timeControl 进入 playing 时在此补发
+            } else if (it.status == AVPlayerItemStatusReadyToPlay) {
+                // 无论是当前槽还是预取下一槽，一旦就绪立即挂载均衡器 audioMix，确保无缝切歌首帧即生效
+                MFSlotItem *slot = objc_getAssociatedObject(it, kMFSlotKey);
+                [[MFAudioEqualizer shared] attachToPlayerItemIfNeeded:it isHLS:[slot.streamType isEqualToString:@"hls"]];
+                if (it == self.player.currentItem) {
+                    self.loading = NO;
+                    [self maybeEmitStarted];  // 就绪晚于 timeControl 进入 playing 时在此补发
+                }
             }
             [self emitState];
         }];

@@ -148,6 +148,14 @@ typedef void (^MFResolveCompletion)(NSString *_Nullable url,
 - (void)clearCache:(void (^)(void))completion;
 - (void)removeCacheKey:(NSString *)cacheKey completion:(void (^)(void))completion;
 
+#pragma mark - 均衡器 API（与播放命令同序串行于主线程）
+
+- (void)eqBandsWithCompletion:(void (^)(NSArray<NSDictionary<NSString *, NSNumber *> *> *bands))completion;
+- (void)eqSetBandIndex:(NSInteger)index millibel:(NSInteger)millibel completion:(void (^)(BOOL written))completion;
+- (void)eqSetEnabled:(BOOL)enabled completion:(void (^)(void))completion;
+- (void)eqPresetsWithCompletion:(void (^)(NSArray<NSString *> *presets))completion;
+- (void)eqUsePreset:(NSString *)name completion:(void (^)(void))completion;
+
 @end
 
 NS_ASSUME_NONNULL_END

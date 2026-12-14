@@ -20,6 +20,8 @@ static T *_Nullable MFNullable(T &ref) {
 }
 
 static NSString *const kErrBadItem = @"E_BAD_ITEM";
+static NSString *const kErrEqArg = @"E_EQ_ARG";
+static NSString *const kErrEqWrite = @"E_EQ_WRITE";
 
 /// 缺 platform / id 的畸形项返回 nil（与 Android 一致，由调用方 reject E_BAD_ITEM）
 static MFSlotItem *_Nullable MFSlotFromItem(JS::NativeAudioEngine::AudioItem *_Nullable item) {
@@ -198,13 +200,44 @@ RCT_EXPORT_MODULE()
     [[self engine] removeCacheKey:slot.cacheKey completion:^{ resolve(nil); }];
 }
 
-#pragma mark - EQ（未实现：返空 / no-op，JS 侧按无频段处理）
+#pragma mark - EQ（MTAudioProcessingTap + AUNBandEQ 5 段均衡器）
 
-- (void)eqGetBands:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { resolve(@[]); }
-- (void)eqSetBandGain:(double)index millibel:(double)millibel resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { resolve(nil); }
-- (void)eqSetEnabled:(BOOL)enabled resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { resolve(nil); }
-- (void)eqGetPresets:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { resolve(@[]); }
-- (void)eqUsePreset:(NSString *)name resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject { resolve(nil); }
+- (void)eqGetBands:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    [[self engine] eqBandsWithCompletion:^(NSArray<NSDictionary<NSString *, NSNumber *> *> *bands) {
+        resolve(bands);
+    }];
+}
+
+- (void)eqSetBandGain:(double)index
+             millibel:(double)millibel
+              resolve:(RCTPromiseResolveBlock)resolve
+               reject:(RCTPromiseRejectBlock)reject {
+    // 非法参数（NaN / Infinity / 负数 / 非整数序号）直接 reject E_EQ_ARG，对齐 Android NativeAudioEngineModule.kt
+    if (!isfinite(index) || index < 0 || floor(index) != index || !isfinite(millibel)) {
+        reject(kErrEqArg, [NSString stringWithFormat:@"invalid equalizer band %g / gain %g", index, millibel], nil);
+        return;
+    }
+    [[self engine] eqSetBandIndex:(NSInteger)index
+                         millibel:(NSInteger)millibel
+                       completion:^(BOOL written) {
+        if (written) resolve(nil);
+        else reject(kErrEqWrite, [NSString stringWithFormat:@"equalizer band %g not written", index], nil);
+    }];
+}
+
+- (void)eqSetEnabled:(BOOL)enabled resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    [[self engine] eqSetEnabled:enabled completion:^{ resolve(nil); }];
+}
+
+- (void)eqGetPresets:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    [[self engine] eqPresetsWithCompletion:^(NSArray<NSString *> *presets) {
+        resolve(presets);
+    }];
+}
+
+- (void)eqUsePreset:(NSString *)name resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    [[self engine] eqUsePreset:(name ?: @"") completion:^{ resolve(nil); }];
+}
 
 #pragma mark - MFAudioEngineListener → emit JS 事件
 

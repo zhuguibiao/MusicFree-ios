@@ -20,6 +20,9 @@
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		8DFBE09905BBA2F2B19BD639 /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FDEDD469C0DD290F171C9FE9 /* UniformTypeIdentifiers.framework */; };
 		98301B2F6CE90094104CE06B /* MediaPlayer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 03D7C2742D7B039236B67FB1 /* MediaPlayer.framework */; };
+		9B4E1A207C3D48F59102BCDE /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9B4E1A217C3D48F59102BCDE /* AudioToolbox.framework */; };
+		9B4E1A227C3D48F59102BCDE /* MediaToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9B4E1A237C3D48F59102BCDE /* MediaToolbox.framework */; };
+		9B4E1A247C3D48F59102BCDE /* MFAudioEqualizer.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9B4E1A267C3D48F59102BCDE /* MFAudioEqualizer.mm */; };
 		A575C4CC63DDC2C0B75745E1 /* MFAudioEngine.mm in Sources */ = {isa = PBXBuildFile; fileRef = 73F7C469A6D826ADCB993921 /* MFAudioEngine.mm */; };
 		C82454F1345AF6AD3B45BC64 /* NativeTimer.mm in Sources */ = {isa = PBXBuildFile; fileRef = FD92073369433005EB5EB81A /* NativeTimer.mm */; };
 		CE7D949901EF94FFF88FFF2C /* NativeSharedStorage.mm in Sources */ = {isa = PBXBuildFile; fileRef = A6FB096D1E907D7770E22F53 /* NativeSharedStorage.mm */; };
@@ -50,6 +53,10 @@
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = MusicFree/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		8702D97E81448C9890AA9F5D /* NativeSystem.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = NativeSystem.h; sourceTree = "<group>"; };
 		9A8646622F9FC77042923D92 /* MFMediaCache.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = MFMediaCache.mm; sourceTree = "<group>"; };
+		9B4E1A217C3D48F59102BCDE /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioToolbox.framework; path = System/Library/Frameworks/AudioToolbox.framework; sourceTree = SDKROOT; };
+		9B4E1A237C3D48F59102BCDE /* MediaToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MediaToolbox.framework; path = System/Library/Frameworks/MediaToolbox.framework; sourceTree = SDKROOT; };
+		9B4E1A257C3D48F59102BCDE /* MFAudioEqualizer.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MFAudioEqualizer.h; sourceTree = "<group>"; };
+		9B4E1A267C3D48F59102BCDE /* MFAudioEqualizer.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = MFAudioEqualizer.mm; sourceTree = "<group>"; };
 		A544B16DE36E2D5481DA6A78 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		A6FB096D1E907D7770E22F53 /* NativeSharedStorage.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = NativeSharedStorage.mm; sourceTree = "<group>"; };
 		C23AEFB0D3285B49C632C6FF /* NativeSystem.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = NativeSystem.mm; sourceTree = "<group>"; };
@@ -66,6 +73,8 @@
 			files = (
 				0C80B921A6F3F58F76C31292 /* libPods-MusicFree.a in Frameworks */,
 				6A5F65FF2666C44E7E4D7307 /* AVFoundation.framework in Frameworks */,
+				9B4E1A207C3D48F59102BCDE /* AudioToolbox.framework in Frameworks */,
+				9B4E1A227C3D48F59102BCDE /* MediaToolbox.framework in Frameworks */,
 				98301B2F6CE90094104CE06B /* MediaPlayer.framework in Frameworks */,
 				8DFBE09905BBA2F2B19BD639 /* UniformTypeIdentifiers.framework in Frameworks */,
 			);
@@ -115,6 +124,8 @@
 			isa = PBXGroup;
 			children = (
 				A544B16DE36E2D5481DA6A78 /* AVFoundation.framework */,
+				9B4E1A217C3D48F59102BCDE /* AudioToolbox.framework */,
+				9B4E1A237C3D48F59102BCDE /* MediaToolbox.framework */,
 				03D7C2742D7B039236B67FB1 /* MediaPlayer.framework */,
 				FDEDD469C0DD290F171C9FE9 /* UniformTypeIdentifiers.framework */,
 			);
@@ -164,6 +175,8 @@
 			children = (
 				5D44E9327E98AE240F44B3EA /* MFAudioEngine.h */,
 				73F7C469A6D826ADCB993921 /* MFAudioEngine.mm */,
+				9B4E1A257C3D48F59102BCDE /* MFAudioEqualizer.h */,
+				9B4E1A267C3D48F59102BCDE /* MFAudioEqualizer.mm */,
 				C7E5ECFED66F6C5336A1147D /* MFMediaCache.h */,
 				9A8646622F9FC77042923D92 /* MFMediaCache.mm */,
 				6915A2132BD9980C8AC1B76D /* MFResourceLoader.h */,
@@ -397,6 +410,7 @@
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				505566BE4F6560E5914723B1 /* ExpoModulesProvider.swift in Sources */,
 				A575C4CC63DDC2C0B75745E1 /* MFAudioEngine.mm in Sources */,
+				9B4E1A247C3D48F59102BCDE /* MFAudioEqualizer.mm in Sources */,
 				5BF0B84F2939482F3F4BE91F /* MFMediaCache.mm in Sources */,
 				6CE04ABD38BB44A1B33E5B72 /* MFResourceLoader.mm in Sources */,
 				1F053C35ABBEABC43A61617C /* NativeAudioEngine.mm in Sources */,
