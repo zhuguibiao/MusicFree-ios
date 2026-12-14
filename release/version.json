@@ -51,7 +51,6 @@
     "[Fixed] Fix Markdown tables in the plugin detail page's \"Usage guide\" collapsing into a single line of text with pipes (|) in 1.0.0, after displaying correctly in 0.x. Tables now have shaded headers, columns align as specified by the separator row, and wide tables scroll horizontally (#729)."
   ],
   "download": [
-    "https://musicfree.catcat.work/download",
-    "https://github.com/maotoumao/MusicFree/releases/tag/v1.0.1"
+    "https://github.com/zhuguibiao/MusicFree-ios/releases"
   ]
 }

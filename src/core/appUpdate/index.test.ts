@@ -46,7 +46,13 @@ jest.mock('axios', () => ({
 }));
 
 // 本机版本固定，让比对结果只取决于清单
-jest.mock('@/infra/device', () => ({ appVersion: '1.0.0' }));
+let mockOs: 'android' | 'ios' = 'android';
+jest.mock('@/infra/device', () => ({
+    appVersion: '1.0.0',
+    get os() {
+        return mockOs;
+    },
+}));
 
 const mockedGet = axios.get as jest.MockedFunction<typeof axios.get>;
 
@@ -80,6 +86,7 @@ const validRelease = {
 const SCRIPT_URL = 'javascript:alert(1)';
 
 beforeEach(() => {
+    mockOs = 'android';
     mockedGet.mockReset();
     mockStorageCells.clear();
     mockGetOrCreateMMKV.mockClear();
@@ -361,6 +368,23 @@ describe('AppUpdate.check', () => {
                     : -1,
             ).toBe(5);
         });
+    });
+
+    it('iOS 平台从 MusicFree-ios 仓库镜像读取更新清单', async () => {
+        mockOs = 'ios';
+        respondAll(validRelease);
+
+        await expect(new AppUpdate().check()).resolves.toMatchObject({
+            kind: 'available',
+            release: { version: '2.0.0' },
+        });
+        const requestedUrls = mockedGet.mock.calls.map(([url]) => url);
+        expect(requestedUrls).toHaveLength(2);
+        expect(
+            requestedUrls.every(url =>
+                url.includes('zhuguibiao/MusicFree-ios'),
+            ),
+        ).toBe(true);
     });
 
     describe('更新说明', () => {

@@ -3,14 +3,32 @@ import NativeSharedStorage from '@/native/specs/NativeSharedStorage';
 
 /**
  * 把文件另存到系统「下载」目录，返回其在系统中的 URI
- * 同名自动改名而非覆盖；Android 9 及以下依赖已授予的存储权限，未授予则抛出
+ * 同名自动改名而非覆盖；Android 9 及以下依赖已授予的存储权限，未授予则抛出；
+ * iOS 拉起系统文件导出面板，用户取消时规范化为 AbortError
  */
-export function saveToDownloads(
+export async function saveToDownloads(
     sourcePath: string,
     fileName: string,
     mimeType: string,
 ): Promise<string> {
-    return NativeSharedStorage.saveToDownloads(sourcePath, fileName, mimeType);
+    try {
+        return await NativeSharedStorage.saveToDownloads(
+            sourcePath,
+            fileName,
+            mimeType,
+        );
+    } catch (error) {
+        if (
+            typeof error === 'object' &&
+            error !== null &&
+            (error as { code?: unknown }).code === 'E_SAVE_CANCELLED'
+        ) {
+            throw Object.assign(new Error('Export cancelled'), {
+                name: 'AbortError',
+            });
+        }
+        throw error;
+    }
 }
 
 /**

@@ -2993,7 +2993,7 @@ SPEC CHECKSUMS:
   React-viewtransitionnativemodule: 31dae72887e60de89cf6e1c8def004fdfe554119
   React-webperformancenativemodule: c376d2e7367b3c0d65df3b60ff162554791e7f92
   ReactAppDependencyProvider: 2dbb2d65f3a487b8a69449f5b1b12b44656d2204
-  ReactCodegen: 54a2f69e64574ff76172037b90bc2339b2d2858c
+  ReactCodegen: acd30ec8fb8dcc6f351a88ca7424694ec36c02c5
   ReactCommon: b63ce798b898ed77c6cfdeb80b18080161f52ed5
   ReactNativeDependencies: a5164c3ebbe90d992022b5d9cbabbf770a6d7d05
   ReactNativeFs: e080a4013f802d4d4a95c6a844a5c52f2778b030
@@ -3013,6 +3013,6 @@ SPEC CHECKSUMS:
   TagLibEngine: 9a0a8eecd1b46274f96b2a1394971c70315027f1
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
-PODFILE CHECKSUM: 1c155b491a319587c24164236d3b4fd504a6801e
+PODFILE CHECKSUM: bc52daa9344ecde174e5bee84fb705c5d9b7b4f9
 
 COCOAPODS: 1.17.0

@@ -12,7 +12,7 @@
 import axios from 'axios';
 import { compareVersions, validateStrict } from 'compare-versions';
 
-import { appVersion } from '@/infra/device';
+import { appVersion, os } from '@/infra/device';
 import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 import { httpHostOf } from '@/utils/url';
 
@@ -77,12 +77,24 @@ const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /**
  * 清单镜像，全部问一遍
  * 同一份文件的多个投递渠道，多源只为绕开网络封锁，不是多个发布源
+ * iOS 独立维护 IPA 发布仓库，与 Android APK 清单分源
  */
-const RELEASE_MANIFEST_URLS = [
+const ANDROID_RELEASE_MANIFEST_URLS = [
     'https://gitee.com/maotoumao/MusicFree/raw/master/release/version.json',
     'https://raw.githubusercontent.com/maotoumao/MusicFree/master/release/version.json',
     'https://cdn.jsdelivr.net/gh/maotoumao/MusicFree@master/release/version.json',
 ] as const;
+
+const IOS_RELEASE_MANIFEST_URLS = [
+    'https://raw.githubusercontent.com/zhuguibiao/MusicFree-ios/master/release/version.json',
+    'https://cdn.jsdelivr.net/gh/zhuguibiao/MusicFree-ios@master/release/version.json',
+] as const;
+
+function getReleaseManifestUrls(): readonly string[] {
+    return os === 'ios'
+        ? IOS_RELEASE_MANIFEST_URLS
+        : ANDROID_RELEASE_MANIFEST_URLS;
+}
 
 /** 单源超时（ms）：连不上就尽快放弃，别让用户对着转圈等三次 TCP 超时 */
 const REQUEST_TIMEOUT_MS = 8000;
@@ -207,7 +219,7 @@ export class AppUpdate implements IAppUpdate {
 
     async #performCheck(): Promise<UpdateCheckResult> {
         const releases = await Promise.all(
-            RELEASE_MANIFEST_URLS.map(url => this.#fetchRelease(url)),
+            getReleaseManifestUrls().map(url => this.#fetchRelease(url)),
         );
         // 镜像同步有先后，取所有合法清单里版本最高的那份，而不是最先答的那份
         const newest = releases.reduce<AppRelease | null>(

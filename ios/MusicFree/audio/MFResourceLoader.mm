@@ -48,6 +48,16 @@ static BOOL MFIsSettled(AVAssetResourceLoadingRequest *_Nullable request) {
     return request == nil || request.isCancelled || request.isFinished;
 }
 
+/// 请求头中是否显式携带了非空 Cookie（大小写不敏感）；有显式 Cookie 时须禁系统自动 Cookie 注入，防止被共享 Cookie Jar 覆盖
+static BOOL MFHasExplicitCookieHeader(NSDictionary<NSString *, NSString *> *headers) {
+    for (NSString *key in headers) {
+        if ([key caseInsensitiveCompare:@"Cookie"] == NSOrderedSame && headers[key].length > 0) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 @implementation MFResourceLoader
 
 - (instancetype)initWithCacheKey:(NSString *)cacheKey
@@ -71,6 +81,7 @@ static BOOL MFIsSettled(AVAssetResourceLoadingRequest *_Nullable request) {
         // URLSession：delegate 回调到后台并发队列，内部再 hop 到 self.queue 保状态串行
         NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration defaultSessionConfiguration];
         cfg.requestCachePolicy = NSURLRequestReloadIgnoringLocalAndRemoteCacheData;  // 自管缓存，绕系统 URL cache
+        cfg.HTTPShouldSetCookies = NO;  // 插件音频流不写入共享 NSHTTPCookieStorage，避免跨源污染
         _session = [NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:nil];
     }
     return self;
@@ -361,6 +372,9 @@ static BOOL MFIsUsableMediaType(UTType *_Nullable type) {
 /// 请求头只随交给 AVPlayer 的重定向清单请求带出
 - (void)respondRedirectForRequest:(AVAssetResourceLoadingRequest *)request {
     NSMutableURLRequest *redirect = [NSMutableURLRequest requestWithURL:self.resolvedURL];
+    if (MFHasExplicitCookieHeader(self.resolvedHeaders)) {
+        redirect.HTTPShouldHandleCookies = NO;
+    }
     [self.resolvedHeaders enumerateKeysAndObjectsUsingBlock:^(NSString *k, NSString *v, BOOL *stop) {
         [redirect setValue:v forHTTPHeaderField:k];
     }];
@@ -399,6 +413,9 @@ static BOOL MFIsUsableMediaType(UTType *_Nullable type) {
 
     // 联网抓取
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:self.resolvedURL];
+    if (MFHasExplicitCookieHeader(self.resolvedHeaders)) {
+        req.HTTPShouldHandleCookies = NO;
+    }
     [self.resolvedHeaders enumerateKeysAndObjectsUsingBlock:^(NSString *k, NSString *v, BOOL *stop) {
         [req setValue:v forHTTPHeaderField:k];
     }];
