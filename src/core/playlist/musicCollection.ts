@@ -88,19 +88,41 @@ export class MusicCollection {
     }
 
     /**
+     * 导出与 entries（manual 序）一一对应的加入时间全序序号（0 = 最早加入，N-1 = 最近加入）；
+     * 单曲或本就与 0..N-1 一致时省略（undefined），避免单批歌单冗余字段
+     */
+    exportAddedRanks(): readonly number[] | undefined {
+        const n = this.entries.length;
+        if (n <= 1) {
+            return undefined;
+        }
+        const order = Array.from({ length: n }, (_, index) => index).sort(
+            (a, b) => compareAddedOrder(this.entries[a]!, this.entries[b]!),
+        );
+        const ranks = new Array<number>(n);
+        for (let rank = 0; rank < n; rank += 1) {
+            ranks[order[rank]!] = rank;
+        }
+        return ranks.every((rank, index) => rank === index) ? undefined : ranks;
+    }
+
+    /**
      * 插入一批音乐到 manual 开头（最近加入在前）；按 platform+id 对已存在与批内去重、保首条
-     * 非法项（无 platform+id）计入 invalid；addedAt 用入参，batchRank 为批内 0..k
+     * 非法项（无 platform+id）计入 invalid；addedAt 用入参，batchRank 默认批内 0..k（恢复备份时可传 addedRanks 还原原加入序）
      */
     add(
         items: readonly MusicItem[],
         addedAt: number,
+        addedRanks?: readonly number[],
     ): { collection: MusicCollection; result: AddMusicResult } {
         const seen = new Set(this.#keySet);
         const addedEntries: PlaylistMusicEntry[] = [];
+        const useExplicitRanks =
+            addedRanks !== undefined && addedRanks.length === items.length;
         let duplicates = 0;
         let invalid = 0;
-        for (const raw of items) {
-            const item = coerceMusicItem(raw);
+        for (let index = 0; index < items.length; index += 1) {
+            const item = coerceMusicItem(items[index]);
             if (!item) {
                 invalid += 1;
                 continue;
@@ -111,10 +133,17 @@ export class MusicCollection {
                 continue;
             }
             seen.add(key);
+            const explicitRank = useExplicitRanks
+                ? addedRanks[index]
+                : undefined;
             addedEntries.push({
                 item,
                 addedAt,
-                batchRank: addedEntries.length,
+                batchRank:
+                    typeof explicitRank === 'number' &&
+                    Number.isFinite(explicitRank)
+                        ? explicitRank
+                        : addedEntries.length,
             });
         }
         const result: AddMusicResult = {

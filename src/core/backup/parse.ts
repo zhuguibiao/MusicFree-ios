@@ -68,19 +68,35 @@ function normalizeMusicItem(item: unknown): unknown {
     return rec;
 }
 
-/** 逐项归一曲目并丢弃缺 platform + id 的条目（含 null 等非对象）；返回保留的曲目与丢弃数 */
-function normalizeMusicList(raw: readonly unknown[]): {
+/** 逐项归一曲目并丢弃缺 platform + id 的条目（含 null 等非对象）；若附带合法 addedRanks 则同步按保留下标裁剪 */
+function normalizeMusicList(
+    raw: readonly unknown[],
+    rawRanks?: unknown,
+): {
     musicList: unknown[];
+    addedRanks?: number[];
     invalid: number;
 } {
+    const validRanks =
+        Array.isArray(rawRanks) &&
+        rawRanks.length === raw.length &&
+        rawRanks.every(isFiniteNumber)
+            ? (rawRanks as readonly number[])
+            : undefined;
     const musicList: unknown[] = [];
-    for (const item of raw) {
-        const normalized = normalizeMusicItem(item);
+    const addedRanks: number[] | undefined = validRanks ? [] : undefined;
+    for (let i = 0; i < raw.length; i += 1) {
+        const normalized = normalizeMusicItem(raw[i]);
         if (hasMediaIdentity(normalized)) {
             musicList.push(normalized);
+            addedRanks?.push(validRanks![i]!);
         }
     }
-    return { musicList, invalid: raw.length - musicList.length };
+    return {
+        musicList,
+        ...(addedRanks && addedRanks.length > 1 ? { addedRanks } : {}),
+        invalid: raw.length - musicList.length,
+    };
 }
 
 /**
@@ -190,6 +206,7 @@ function normalizeMusicSheets(
         description?: string;
         createdAt?: number;
         sortMode?: string;
+        addedRanks?: number[];
         musicList: unknown[];
     }[] = [];
     let favorites = 0;
@@ -213,7 +230,7 @@ function normalizeMusicSheets(
             }
             favorites += 1;
         }
-        const music = normalizeMusicList(item.musicList);
+        const music = normalizeMusicList(item.musicList, item.addedRanks);
         invalidMusic += music.invalid;
         const sortMode = normalizeSortMode(item.sortMode);
         let createdAt = isFiniteNumber(item.createdAt)
@@ -231,6 +248,9 @@ function normalizeMusicSheets(
                 : {}),
             ...(createdAt !== undefined ? { createdAt } : {}),
             ...(sortMode !== undefined ? { sortMode } : {}),
+            ...(music.addedRanks !== undefined
+                ? { addedRanks: music.addedRanks }
+                : {}),
             musicList: music.musicList,
         });
     }

@@ -2057,6 +2057,105 @@ describe('备份传输：恢复普通歌单', () => {
         );
     });
 
+    it('分批加入曲目的歌单经快照与恢复（overwrite / append）后保持 addedAt 与 addedAtDesc 展示顺序及自动封面', async () => {
+        const playlist = await setupFresh();
+        const id = await playlist.createLocalPlaylist({ title: '周杰伦精选' });
+        // 第一批加入 2 首（较早），第二批再加入 3 首（较晚）——模拟 QA 15 首歌单复现场景
+        jest.spyOn(Date, 'now').mockReturnValueOnce(1_000);
+        await playlist.addMusicToLocalPlaylist(id, [
+            music('roof', { title: '屋顶', artwork: 'https://img/roof.jpg' }),
+            music('prague', {
+                title: '布拉格广场',
+                artwork: 'https://img/prague.jpg',
+            }),
+        ]);
+        jest.spyOn(Date, 'now').mockReturnValueOnce(2_000);
+        await playlist.addMusicToLocalPlaylist(id, [
+            music('blade', {
+                title: '刀马旦',
+                artwork: 'https://img/blade.jpg',
+            }),
+            music('sh1943', {
+                title: '上海一九四三',
+                artwork: 'https://img/1943.jpg',
+            }),
+            music('dad', {
+                title: '爸我回来了',
+                artwork: 'https://img/dad.jpg',
+            }),
+        ]);
+        await playlist.setLocalPlaylistMusicSortMode(
+            id,
+            PlaylistMusicSortMode.AddedAt,
+        );
+
+        const beforeDetail = await playlist.loadLocalPlaylist(id);
+        expect(beforeDetail!.musicList.map(m => m.id)).toEqual([
+            'roof',
+            'prague',
+            'blade',
+            'sh1943',
+            'dad',
+        ]);
+        expect(beforeDetail!.artwork).toBe('https://img/dad.jpg');
+
+        const snap = await playlist.snapshotLocalPlaylists();
+        const exported = snap.find(p => p.id === id)!;
+        // manual 顺序为最近批次在前，addedRanks 记录真实加入全序 [2,3,4,0,1]
+        expect(exported.musicList.map(m => m.id)).toEqual([
+            'blade',
+            'sh1943',
+            'dad',
+            'roof',
+            'prague',
+        ]);
+        expect(exported.addedRanks).toEqual([2, 3, 4, 0, 1]);
+
+        jest.restoreAllMocks();
+
+        // 1) overwrite 恢复后 AddedAt / AddedAtDesc / Manual / 自动封面均与导出前一致
+        await playlist.restoreLocalPlaylists(snap, 'overwrite');
+        const restoredOverwrite = playlist
+            .getLocalPlaylists()
+            .find(p => p.kind === 'user')!;
+        expect(restoredOverwrite.artwork).toBe('https://img/dad.jpg');
+        const overwriteDetail = await playlist.loadLocalPlaylist(
+            restoredOverwrite.id,
+        );
+        expect(overwriteDetail!.sortMode).toBe(PlaylistMusicSortMode.AddedAt);
+        expect(overwriteDetail!.musicList.map(m => m.id)).toEqual([
+            'roof',
+            'prague',
+            'blade',
+            'sh1943',
+            'dad',
+        ]);
+        await playlist.setLocalPlaylistMusicSortMode(
+            restoredOverwrite.id,
+            PlaylistMusicSortMode.AddedAtDesc,
+        );
+        expect(
+            (await playlist.loadLocalPlaylist(
+                restoredOverwrite.id,
+            ))!.musicList.map(m => m.id),
+        ).toEqual(['dad', 'sh1943', 'blade', 'prague', 'roof']);
+
+        // 2) append 恢复新建歌单同样保持原始加入时间排序
+        await playlist.restoreLocalPlaylists(snap, 'append');
+        const appended = playlist
+            .getLocalPlaylists()
+            .filter(p => p.kind === 'user')[0]!;
+        const appendedDetail = await playlist.loadLocalPlaylist(appended.id);
+        expect(appendedDetail!.sortMode).toBe(PlaylistMusicSortMode.AddedAt);
+        expect(appendedDetail!.musicList.map(m => m.id)).toEqual([
+            'roof',
+            'prague',
+            'blade',
+            'sh1943',
+            'dad',
+        ]);
+    });
+
     it('overwrite：整体替换、favorite 从空重建、旧歌单被删', async () => {
         seedIndex([favoriteSummary(), userSummary('u1'), userSummary('u2')]);
         seedMusic('favorite', [entry(music('old-fav'), 100, 0)]);

@@ -115,14 +115,39 @@ export function gateLocalMedia(
     let ignored = 0;
 
     const musicSheets = sections.musicSheets?.map(sheet => {
-        const kept = sheet.musicList.filter(
-            music => !isLocalPlatform(music.platform),
-        );
+        const hasRanks =
+            sheet.addedRanks !== undefined &&
+            sheet.addedRanks.length === sheet.musicList.length;
+        const kept: (typeof sheet.musicList)[number][] = [];
+        const keptRanks: number[] | undefined = hasRanks ? [] : undefined;
+        for (let i = 0; i < sheet.musicList.length; i += 1) {
+            const music = sheet.musicList[i]!;
+            if (!isLocalPlatform(music.platform)) {
+                kept.push(music);
+                keptRanks?.push(sheet.addedRanks![i]!);
+            }
+        }
         if (kept.length === sheet.musicList.length) {
             return sheet;
         }
         ignored += sheet.musicList.length - kept.length;
-        return { ...sheet, musicList: kept };
+        return {
+            id: sheet.id,
+            title: sheet.title,
+            ...(sheet.description !== undefined
+                ? { description: sheet.description }
+                : {}),
+            ...(sheet.createdAt !== undefined
+                ? { createdAt: sheet.createdAt }
+                : {}),
+            ...(sheet.sortMode !== undefined
+                ? { sortMode: sheet.sortMode }
+                : {}),
+            ...(keptRanks && keptRanks.length > 1
+                ? { addedRanks: keptRanks }
+                : {}),
+            musicList: kept,
+        };
     });
 
     const starredPlaylists = sections.starredPlaylists?.map(starred => {

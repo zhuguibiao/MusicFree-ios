@@ -138,6 +138,11 @@ export interface LocalPlaylistTransferItem {
     readonly createdAt?: number;
     /** 曲目展示排序偏好（缺省回落 manual） */
     readonly sortMode?: PlaylistMusicSortMode;
+    /**
+     * 各曲目在加入时间全序中的序号（与 musicList 一一对应，0 = 最早加入，N-1 = 最近加入）；
+     * 仅当与 musicList 下标 0..N-1 不一致时写出，供恢复后还原 addedAt / addedAtDesc 展示序与自动封面
+     */
+    readonly addedRanks?: readonly number[];
     /** 曲目按 manual 顺序排列；sortMode 只是展示偏好 */
     readonly musicList: readonly MusicItem[];
 }

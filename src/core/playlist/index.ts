@@ -724,12 +724,14 @@ export class Playlist
             // item 为集合内部引用；MusicCollection 不可变、消费方仅序列化，故不深拷贝（序列化即隔离）
             return this.#summaries.map(summary => {
                 const collection = this.#snapshotCollection(summary.id);
+                const addedRanks = collection.exportAddedRanks();
                 return {
                     id: summary.id,
                     title: summary.title,
                     description: summary.description,
                     createdAt: summary.createdAt,
                     sortMode: collection.sortMode,
+                    ...(addedRanks !== undefined ? { addedRanks } : {}),
                     musicList: collection.entries.map(entry => entry.item),
                 };
             });
@@ -953,7 +955,11 @@ export class Playlist
                       favInput?.sortMode ?? PlaylistMusicSortMode.Manual,
                   )
                 : this.#favorite;
-        const favAdd = favBase.add(musicOf(favInput), now);
+        const favAdd = favBase.add(
+            musicOf(favInput),
+            now,
+            favInput?.addedRanks,
+        );
         tally(favAdd.result);
         const favCollection = favAdd.collection;
 
@@ -968,7 +974,7 @@ export class Playlist
             }
             const add = MusicCollection.empty(
                 input.sortMode ?? PlaylistMusicSortMode.Manual,
-            ).add(musicOf(input), now);
+            ).add(musicOf(input), now, input.addedRanks);
             tally(add.result);
             created.push({
                 summary: {

@@ -3454,3 +3454,51 @@ describe('classifyRestoreResult', () => {
         );
     });
 });
+
+describe('歌单加入时间序号 addedRanks 备份解析与跨设备门控', () => {
+    it('parseBackup 与跨设备 gateLocalMedia 同步保留并按保留曲目裁剪 addedRanks', () => {
+        const backup = makeBackup();
+        const text = JSON.stringify({
+            format: 'musicfree-backup',
+            version: 2,
+            createdAt: 1700000000000,
+            origin: {
+                platform: 'ios',
+                appVersion: '1.0.1',
+                installationId: 'other-device',
+            },
+            sections: {
+                musicSheets: [
+                    {
+                        id: 'favorite',
+                        title: '',
+                        sortMode: 'addedAt',
+                        addedRanks: [2, 3, 0, 1],
+                        musicList: [
+                            { platform: 'p', id: 'c', title: 'C' },
+                            { platform: '本地', id: 'loc', title: 'Local' },
+                            { platform: 'p', id: 'a', title: 'A' },
+                            { platform: 'p', id: 'b', title: 'B' },
+                        ],
+                    },
+                ],
+            },
+        });
+
+        const parsedResult = backup.parseBackup(text);
+        expect(parsedResult.ok).toBe(true);
+        if (!parsedResult.ok) {
+            return;
+        }
+        expect(parsedResult.sections.musicSheets![0]!.addedRanks).toEqual([
+            2, 3, 0, 1,
+        ]);
+
+        const gated = gateLocalMedia(parsedResult.sections, false);
+        expect(gated.localMediaIgnored).toBe(1);
+        expect(
+            gated.sections.musicSheets![0]!.musicList.map(m => m.id),
+        ).toEqual(['c', 'a', 'b']);
+        expect(gated.sections.musicSheets![0]!.addedRanks).toEqual([2, 0, 1]);
+    });
+});
