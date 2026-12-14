@@ -116,6 +116,7 @@
       "modulesProvider": {
         "NativeAudioEngine": "NativeAudioEngine",
         "NativeAudioTags": "NativeAudioTags",
+        "NativeDownloadEngine": "NativeDownloadEngine",
         "NativeSharedStorage": "NativeSharedStorage",
         "NativeSystem": "NativeSystem",
         "NativeTimer": "NativeTimer"

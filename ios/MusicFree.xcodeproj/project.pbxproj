@@ -26,6 +26,10 @@
 		A575C4CC63DDC2C0B75745E1 /* MFAudioEngine.mm in Sources */ = {isa = PBXBuildFile; fileRef = 73F7C469A6D826ADCB993921 /* MFAudioEngine.mm */; };
 		C82454F1345AF6AD3B45BC64 /* NativeTimer.mm in Sources */ = {isa = PBXBuildFile; fileRef = FD92073369433005EB5EB81A /* NativeTimer.mm */; };
 		CE7D949901EF94FFF88FFF2C /* NativeSharedStorage.mm in Sources */ = {isa = PBXBuildFile; fileRef = A6FB096D1E907D7770E22F53 /* NativeSharedStorage.mm */; };
+		D1A0E7B00000000000000022 /* MFContainerSniffer.mm in Sources */ = {isa = PBXBuildFile; fileRef = D1A0E7B00000000000000012 /* MFContainerSniffer.mm */; };
+		D1A0E7B00000000000000024 /* MFReceiptStore.mm in Sources */ = {isa = PBXBuildFile; fileRef = D1A0E7B00000000000000014 /* MFReceiptStore.mm */; };
+		D1A0E7B00000000000000026 /* MFDownloadEngine.mm in Sources */ = {isa = PBXBuildFile; fileRef = D1A0E7B00000000000000016 /* MFDownloadEngine.mm */; };
+		D1A0E7B00000000000000028 /* NativeDownloadEngine.mm in Sources */ = {isa = PBXBuildFile; fileRef = D1A0E7B00000000000000018 /* NativeDownloadEngine.mm */; };
 		DF63AB3216AA3B716EF2C354 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -61,6 +65,14 @@
 		A6FB096D1E907D7770E22F53 /* NativeSharedStorage.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = NativeSharedStorage.mm; sourceTree = "<group>"; };
 		C23AEFB0D3285B49C632C6FF /* NativeSystem.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = NativeSystem.mm; sourceTree = "<group>"; };
 		C7E5ECFED66F6C5336A1147D /* MFMediaCache.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MFMediaCache.h; sourceTree = "<group>"; };
+		D1A0E7B00000000000000011 /* MFContainerSniffer.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MFContainerSniffer.h; sourceTree = "<group>"; };
+		D1A0E7B00000000000000012 /* MFContainerSniffer.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = MFContainerSniffer.mm; sourceTree = "<group>"; };
+		D1A0E7B00000000000000013 /* MFReceiptStore.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MFReceiptStore.h; sourceTree = "<group>"; };
+		D1A0E7B00000000000000014 /* MFReceiptStore.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = MFReceiptStore.mm; sourceTree = "<group>"; };
+		D1A0E7B00000000000000015 /* MFDownloadEngine.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MFDownloadEngine.h; sourceTree = "<group>"; };
+		D1A0E7B00000000000000016 /* MFDownloadEngine.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = MFDownloadEngine.mm; sourceTree = "<group>"; };
+		D1A0E7B00000000000000017 /* NativeDownloadEngine.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = NativeDownloadEngine.h; sourceTree = "<group>"; };
+		D1A0E7B00000000000000018 /* NativeDownloadEngine.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = NativeDownloadEngine.mm; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		FD92073369433005EB5EB81A /* NativeTimer.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = NativeTimer.mm; sourceTree = "<group>"; };
 		FDEDD469C0DD290F171C9FE9 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
@@ -102,6 +114,7 @@
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
 				869687EBB4547E2B3E47EB0B /* audio */,
+				D1A0E7B00000000000000001 /* download */,
 				A0530EDA73F405DC83C8526C /* sharedStorage */,
 				CB7CE5B07C0F0E3BE90315CF /* system */,
 				03FD310C94ADCF00A34F060C /* tags */,
@@ -225,6 +238,22 @@
 			);
 			name = system;
 			path = MusicFree/system;
+			sourceTree = "<group>";
+		};
+		D1A0E7B00000000000000001 /* download */ = {
+			isa = PBXGroup;
+			children = (
+				D1A0E7B00000000000000011 /* MFContainerSniffer.h */,
+				D1A0E7B00000000000000012 /* MFContainerSniffer.mm */,
+				D1A0E7B00000000000000015 /* MFDownloadEngine.h */,
+				D1A0E7B00000000000000016 /* MFDownloadEngine.mm */,
+				D1A0E7B00000000000000013 /* MFReceiptStore.h */,
+				D1A0E7B00000000000000014 /* MFReceiptStore.mm */,
+				D1A0E7B00000000000000017 /* NativeDownloadEngine.h */,
+				D1A0E7B00000000000000018 /* NativeDownloadEngine.mm */,
+			);
+			name = download;
+			path = MusicFree/download;
 			sourceTree = "<group>";
 		};
 		E5292AFEF7D03A5FA35117FC /* ExpoModulesProviders */ = {
@@ -417,6 +446,10 @@
 				CE7D949901EF94FFF88FFF2C /* NativeSharedStorage.mm in Sources */,
 				5FCA13EAD33BA8FD2D78B31D /* NativeSystem.mm in Sources */,
 				4692E2BF9C7877CFAA28DAC9 /* NativeAudioTags.mm in Sources */,
+				D1A0E7B00000000000000022 /* MFContainerSniffer.mm in Sources */,
+				D1A0E7B00000000000000026 /* MFDownloadEngine.mm in Sources */,
+				D1A0E7B00000000000000024 /* MFReceiptStore.mm in Sources */,
+				D1A0E7B00000000000000028 /* NativeDownloadEngine.mm in Sources */,
 				C82454F1345AF6AD3B45BC64 /* NativeTimer.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

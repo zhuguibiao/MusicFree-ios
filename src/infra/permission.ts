@@ -56,10 +56,11 @@ export async function requestStorageReadAccess(): Promise<StorageAccessStatus> {
 
 /**
  * 请求写存储访问（删原文件用）：R+ 复用全文件访问（读写一体、进本地音乐页通常已授予）；
- * ≤10 请求 WRITE_EXTERNAL_STORAGE——与 READ 同 STORAGE 权限组，READ 已授予时系统静默 granted、不弹窗
+ * ≤10 请求 WRITE_EXTERNAL_STORAGE——与 READ 同 STORAGE 权限组，READ 已授予时系统静默 granted、不弹窗；
+ * iOS 下载与导入文件均位于应用自有沙盒内，天然具备完整读写/删除权限，直接返回 granted
  */
 export async function requestStorageWriteAccess(): Promise<StorageAccessStatus> {
-    if (!isAndroid) return 'denied';
+    if (!isAndroid) return 'granted';
     if (usesAllFilesAccess) {
         return requestStorageReadAccess();
     }
