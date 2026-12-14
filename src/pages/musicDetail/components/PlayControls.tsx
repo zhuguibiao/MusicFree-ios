@@ -10,6 +10,7 @@ import {
     PlaybackState,
     RepeatMode,
     player,
+    useHasCurrentMusic,
     usePlaybackState,
     useRepeatMode,
 } from '@/core/player';
@@ -77,12 +78,14 @@ function circle(size: number): ViewStyle {
 function PlayButton({
     inPlayback,
     busy,
+    disabled = false,
     label,
     scale,
     onPress,
 }: {
     inPlayback: boolean;
     busy: boolean;
+    disabled?: boolean;
     label: string;
     scale: PlayControlsScale;
     onPress: () => void;
@@ -93,12 +96,13 @@ function PlayButton({
     );
     return (
         <Pressable
+            disabled={disabled}
             onPress={onPress}
             onPressIn={onPressIn}
             onPressOut={onPressOut}
             accessibilityRole="button"
             accessibilityLabel={label}
-            accessibilityState={{ busy }}
+            accessibilityState={{ busy, disabled }}
         >
             <Animated.View
                 style={[
@@ -108,6 +112,7 @@ function PlayButton({
                         backgroundColor: colors.coverAccentStrong,
                         shadowColor: colors.coverAccentStrong,
                     },
+                    disabled && styles.playDisabled,
                     animatedStyle,
                 ]}
             >
@@ -136,6 +141,7 @@ export const PlayControls = memo(function PlayControlsBase({
     scale?: PlayControlsScale;
 }) {
     const t = useT();
+    const hasCurrent = useHasCurrentMusic();
     const state = usePlaybackState();
     const repeatMode = useRepeatMode();
     /**
@@ -178,6 +184,7 @@ export const PlayControls = memo(function PlayControlsBase({
                 icon="skip-back"
                 size="lg"
                 tone="coverText"
+                disabled={!hasCurrent}
                 edgeAlign={tight ? 'start' : undefined}
                 accessibilityLabel={t('musicDetail.a11y.previous')}
                 onPress={() => player.skipToPrevious().catch(() => {})}
@@ -185,6 +192,7 @@ export const PlayControls = memo(function PlayControlsBase({
             <PlayButton
                 inPlayback={inPlayback}
                 busy={busy}
+                disabled={!hasCurrent}
                 scale={scale}
                 label={
                     inPlayback
@@ -203,6 +211,7 @@ export const PlayControls = memo(function PlayControlsBase({
                 icon="skip-forward"
                 size="lg"
                 tone="coverText"
+                disabled={!hasCurrent}
                 accessibilityLabel={t('musicDetail.a11y.next')}
                 onPress={() => player.skipToNext().catch(() => {})}
             />
@@ -232,5 +241,8 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.5,
         shadowRadius: 14,
+    },
+    playDisabled: {
+        opacity: 0.38,
     },
 });

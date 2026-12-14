@@ -76,6 +76,7 @@ export const CoverTools = memo(function CoverToolsBase() {
                 label={t('musicDetail.tools.favorite')}
                 accent={isFavorited}
                 selected={isFavorited}
+                disabled={!currentMusic}
                 accessibilityLabel={t('musicDetail.tools.favorite')}
                 onPress={toggleFavorite}
             />
@@ -105,8 +106,8 @@ export const CoverTools = memo(function CoverToolsBase() {
                 icon="audio-lines"
                 label={qualityLabel}
                 accent={quality !== 'standard'}
-                // 本地来源的歌直接放盘上那份文件，没有音质档可选
-                disabled={isLocal}
+                // 本地来源的歌直接放盘上那份文件，没有音质档可选；空队列同样禁用
+                disabled={!currentMusic || isLocal}
                 accessibilityLabel={t('musicDetail.a11y.quality', {
                     value: qualityLabel,
                 })}
@@ -116,6 +117,7 @@ export const CoverTools = memo(function CoverToolsBase() {
                 <ToolButton
                     icon="sliders-vertical"
                     label={t('equalizerPanel.title')}
+                    disabled={!currentMusic}
                     accessibilityLabel={t('equalizerPanel.title')}
                     onPress={() => showEqualizerPanel()}
                 />
@@ -124,6 +126,7 @@ export const CoverTools = memo(function CoverToolsBase() {
                     icon="gauge"
                     label={rateLabel}
                     accent={rate !== 1}
+                    disabled={!currentMusic}
                     accessibilityLabel={t('musicDetail.a11y.playbackRate', {
                         value: rateLabel,
                     })}
@@ -133,6 +136,7 @@ export const CoverTools = memo(function CoverToolsBase() {
             <ToolButton
                 icon="ellipsis-vertical"
                 label={t('common.more')}
+                disabled={!currentMusic}
                 accessibilityLabel={t('common.more')}
                 onPress={openMore}
             />

@@ -1,3 +1,4 @@
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import PagerView, {
@@ -9,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen } from '@/components/layout/Screen';
 import { config } from '@/core/config';
-import { useCurrentMusic } from '@/core/player';
+import { useCurrentMusic, useHasCurrentMusic } from '@/core/player';
 import { layout, space } from '@/design';
 import { useLayoutClass } from '@/hooks/useLayoutClass';
 import { useT } from '@/i18n';
@@ -69,6 +70,9 @@ function navLeadingSpacer(width: number) {
  * - 平板横屏：封面与歌词并排（NowPlayingWide）
  */
 export default function MusicDetailScreen() {
+    const navigation = useNavigation();
+    const isFocused = useIsFocused();
+    const hasCurrent = useHasCurrentMusic();
     const layoutClass = useLayoutClass();
     // 每次进入按配置定初值（是「默认显示」不是「记住上次」）
     // 取快照而非订阅：设置页改动不该把正开着的页面顶回默认屏
@@ -76,6 +80,13 @@ export default function MusicDetailScreen() {
     const [mode, setMode] = useState<NowPlayingMode>(
         () => config.get('musicDetail.defaultView') ?? 'cover',
     );
+
+    // 播放队列被清空后当前无曲目可展示：处于焦点态时自动退出详情页，避免停留在 Untitled / 00:00 空壳
+    useEffect(() => {
+        if (isFocused && !hasCurrent && navigation.canGoBack()) {
+            navigation.goBack();
+        }
+    }, [isFocused, hasCurrent, navigation]);
     if (layoutClass === 'tabletLandscape') {
         return <NowPlayingWide />;
     }

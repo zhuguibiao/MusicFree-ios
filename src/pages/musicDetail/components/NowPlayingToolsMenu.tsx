@@ -86,19 +86,21 @@ export const NowPlayingToolsMenu = memo(function NowPlayingToolsMenuBase() {
                 icon: 'audio-lines',
                 label: t('musicDetail.quality'),
                 value: t(`media.quality.${quality}`),
-                disabled: isLocal,
+                disabled: currentMusic == null || isLocal,
                 onPress: () => showQualityPicker(quality),
             },
             eqAvailable
                 ? {
                       icon: 'sliders-vertical',
                       label: t('equalizerPanel.title'),
+                      disabled: currentMusic == null,
                       onPress: () => showEqualizerPanel(),
                   }
                 : {
                       icon: 'gauge',
                       label: t('media.playbackRate'),
                       value: formatPlaybackRate(rate),
+                      disabled: currentMusic == null,
                       onPress: () => showPlaybackRatePicker(rate),
                   },
             /*
@@ -248,6 +250,7 @@ export const NowPlayingToolsMenu = memo(function NowPlayingToolsMenuBase() {
                 icon={isFavorited ? 'heart-filled' : 'heart'}
                 tone={isFavorited ? 'coverAccent' : 'coverText'}
                 checked={isFavorited}
+                disabled={currentMusic == null}
                 accessibilityLabel={t('musicDetail.tools.favorite')}
                 onPress={toggleFavorite}
             />

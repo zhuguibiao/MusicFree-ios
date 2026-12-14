@@ -65,6 +65,7 @@ export const LyricTools = memo(function LyricToolsBase() {
                 icon="search"
                 label={t('musicDetail.searchLyric')}
                 accessibilityLabel={t('musicDetail.searchLyric')}
+                disabled={!currentMusic}
                 onPress={openSearchLyric}
             />
             {os === 'android' ? (
@@ -84,6 +85,7 @@ export const LyricTools = memo(function LyricToolsBase() {
                 icon="ellipsis-vertical"
                 label={t('common.more')}
                 accessibilityLabel={t('common.more')}
+                disabled={!currentMusic && moreItems.length === 0}
                 onPress={openMore}
             />
         </View>

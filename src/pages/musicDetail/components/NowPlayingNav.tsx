@@ -18,7 +18,7 @@ import Animated, {
 
 import { IconButton, iconButtonEdgeInset } from '@/components/ui/IconButton';
 import { Text } from '@/components/ui/Text';
-import { player } from '@/core/player';
+import { player, useHasCurrentMusic } from '@/core/player';
 import { layout, radius, space, useColors } from '@/design';
 import { useT } from '@/i18n';
 import { firstNonBlank } from '@/utils/text';
@@ -75,6 +75,7 @@ export const NowPlayingNav = memo(function NowPlayingNavBase({
     const navigation = useNavigation();
     const colors = useColors();
     const t = useT();
+    const hasCurrent = useHasCurrentMusic();
 
     // 两 tab 中心 x（onLayout 测量），与分页位置插值出下划线位置
     const coverCenter = useSharedValue(0);
@@ -178,6 +179,7 @@ export const NowPlayingNav = memo(function NowPlayingNavBase({
                 <IconButton
                     icon="share-2"
                     tone="coverText"
+                    disabled={!hasCurrent}
                     accessibilityLabel={t('common.share')}
                     onPress={() => {
                         // 按下那一刻才取当前曲：默认尾键这条路上顶栏不展示曲目信息，
