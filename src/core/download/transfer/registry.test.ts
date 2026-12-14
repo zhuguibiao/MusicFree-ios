@@ -1,3 +1,7 @@
+import { Platform } from 'react-native';
+
+import { setIosSandboxDocumentsDir } from '@/infra/iosSandbox';
+
 import { DownloadRegistry } from './registry';
 import { DOWNLOAD_SCHEMA_VERSION } from './types';
 
@@ -257,5 +261,36 @@ describe('落盘目录随传输身份持久化', () => {
         );
 
         expect(new DownloadRegistry().get(record.mediaKey)).toBeUndefined();
+    });
+
+    it('iOS 沙盒容器 UUID 变化后重锚定持久化 transfer.destDir，避免续传/重试落入已失效旧容器', () => {
+        const origOS = Platform.OS;
+        Platform.OS = 'ios';
+        setIosSandboxDocumentsDir(
+            '/var/mobile/Containers/Data/Application/22222222-2222-2222-2222-222222222222/Documents',
+        );
+        try {
+            mockStore.version = DOWNLOAD_SCHEMA_VERSION;
+            mockStore.data.set(
+                record.mediaKey,
+                JSON.stringify({
+                    ...record,
+                    transfer: {
+                        ...record.transfer,
+                        destDir:
+                            '/var/mobile/Containers/Data/Application/11111111-1111-1111-1111-111111111111/Documents/download/',
+                    },
+                }),
+            );
+
+            expect(
+                new DownloadRegistry().get(record.mediaKey)?.transfer?.destDir,
+            ).toBe(
+                '/var/mobile/Containers/Data/Application/22222222-2222-2222-2222-222222222222/Documents/download',
+            );
+        } finally {
+            setIosSandboxDocumentsDir('');
+            Platform.OS = origOS;
+        }
     });
 });

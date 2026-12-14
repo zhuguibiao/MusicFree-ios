@@ -6,6 +6,7 @@
  * `isComplete()` —— 内存视图是否完整反映磁盘。删文件这类不可逆操作必须先问它，
  * 否则一份残缺的视图会把用户仍可续传的断点当成孤儿删掉
  */
+import { reanchorIosPath } from '@/infra/iosSandbox';
 import {
     getObject,
     getOrCreateMMKV,
@@ -236,10 +237,12 @@ function coerceTransfer(raw: unknown): TransferIdentity | undefined {
     if (typeof t.stagingKey !== 'string' || t.stagingKey.length === 0) {
         return undefined;
     }
-    // 归一化再存：带尾斜杠的值会永远 !== resolveDownloadDir 的输出，
-    // 既拿不到 keep-list 保护，又会往启动清理的目录集合里塞一个假目录
+    // 归一化再存（并重锚定 iOS 升级/重签后的沙盒容器 UUID）：带尾斜杠或旧容器 UUID 的值会永远
+    // !== resolveDownloadDir 的输出，既拿不到 keep-list 保护，又会往旧容器或假目录写入
     const destDir =
-        typeof t.destDir === 'string' ? normalizeAbsoluteDir(t.destDir) : null;
+        typeof t.destDir === 'string'
+            ? normalizeAbsoluteDir(reanchorIosPath(t.destDir))
+            : null;
     // 在而不合法（含非字符串）→ 整条作废：拿一个认错的目录去算存活集合，
     // 会让这条任务的 `.part` 在孤儿清理里被当残留删掉
     if (t.destDir !== undefined && destDir === null) {
