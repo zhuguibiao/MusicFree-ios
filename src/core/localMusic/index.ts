@@ -51,6 +51,7 @@ import {
     sortedMusicList,
 } from './derive';
 import { legacyTagCharsetFor } from './lib/legacyTagCharset';
+import { persistExternalOpenFile } from './lib/persistExternalOpen';
 import { dropExcludedRoots, scanRootCandidates } from './lib/scanRoots';
 import {
     serializeKnownFingerprints,
@@ -749,11 +750,12 @@ export class LocalMusic implements ILocalMusic {
     async resolveMusicFile(
         fileLocation: string,
     ): Promise<ResolvedLocalMusicFile | null> {
-        const path = await findReadableFilePath(fileLocation);
+        const rawPath = await findReadableFilePath(fileLocation);
         // 定位不到真实路径（云盘等 provider 本就无对应文件）：无法给出稳定身份，不支持
-        if (!path || !hasSupportedAudioExtension(path)) {
+        if (!rawPath || !hasSupportedAudioExtension(rawPath)) {
             return null;
         }
+        const path = await persistExternalOpenFile(rawPath);
         const tags = await this.#readTagsForOpen(path);
         if (tags === undefined) {
             return null;
@@ -1236,6 +1238,7 @@ export {
 
 export { DEFAULT_SORT } from './types';
 export { migrateLegacyDownloads } from './legacyDownload';
+export { isMediaScannerSupported } from '@/native/mediaScanner';
 
 export type {
     ILocalMusic,

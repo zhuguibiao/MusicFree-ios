@@ -107,7 +107,8 @@
         "playback": {
             "invalidItem": "This song can’t be played",
             "cellularBlocked": "Playback over mobile data is turned off",
-            "localFileUnavailable": "Can't play. If the file is missing, rescan in Local Music. It may also be damaged or in an unsupported format."
+            "localFileUnavailable": "Can't play. If the file is missing, rescan in Local Music. It may also be damaged or in an unsupported format.",
+            "localFileUnavailableNoScanner": "Can't play. The original file may have been removed, damaged, or is in an unsupported format. Please open it again."
         },
         "download": {
             "addedToQueue": "Added to the download queue",

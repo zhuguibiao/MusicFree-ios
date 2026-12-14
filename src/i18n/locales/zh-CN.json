@@ -106,7 +106,8 @@
         "playback": {
             "invalidItem": "无法播放此歌曲",
             "cellularBlocked": "已关闭移动网络播放",
-            "localFileUnavailable": "无法播放。若找不到文件，可在「本地音乐」重新扫描。也可能是格式不支持或文件损坏。"
+            "localFileUnavailable": "无法播放。若找不到文件，可在「本地音乐」重新扫描。也可能是格式不支持或文件损坏。",
+            "localFileUnavailableNoScanner": "无法播放。原文件可能已被移除、格式不支持或已损坏，请重新从外部打开。"
         },
         "download": {
             "addedToQueue": "已加入下载队列",

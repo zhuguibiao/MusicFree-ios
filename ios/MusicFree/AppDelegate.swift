@@ -28,19 +28,33 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  /// 「用 MusicFree 打开」的文件由系统拷进 Documents/Inbox，只供当次播放：启动时清掉一天前加入的副本，
-  /// 取不到加入时间的不动；刚交付、尚待 JS 打开的文件不受影响
+  private static let audioExtensions: Set<String> = [
+    "mp3", "flac", "m4a", "m4b", "aac", "wav", "ogg", "ape", "wma", "opus",
+  ]
+
+  /// 「用 MusicFree 打开」落入 Documents/Inbox 的副本清理：
+  /// 插件(.js) / 备份(.json) 等一次性导入文件满 24 小时即清；
+  /// 音频文件因无本地扫描入库且会被播放队列 / 历史跨重启引用，延长保留 30 天（目录已标记不进 iCloud 备份）
   private func purgeStaleInbox() {
     let fm = FileManager.default
+    let keys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
     guard let inbox = Inbox.url,
-      let entries = try? fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: [.addedToDirectoryDateKey])
+      let entries = try? fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: keys)
     else { return }
     Inbox.excludeFromBackup()
-    let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
+    let now = Date()
+    let transientCutoff = now.addingTimeInterval(-24 * 60 * 60)
+    let audioCutoff = now.addingTimeInterval(-30 * 24 * 60 * 60)
     for entry in entries {
-      guard let added = try? entry.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate,
-        added < cutoff else { continue }
-      try? fm.removeItem(at: entry)
+      guard let values = try? entry.resourceValues(forKeys: Set(keys)) else { continue }
+      let timestamp = [values.addedToDirectoryDate, values.contentModificationDate]
+        .compactMap { $0 }
+        .max()
+      guard let timestamp else { continue }
+      let isAudio = Self.audioExtensions.contains(entry.pathExtension.lowercased())
+      if timestamp < (isAudio ? audioCutoff : transientCutoff) {
+        try? fm.removeItem(at: entry)
+      }
     }
   }
 

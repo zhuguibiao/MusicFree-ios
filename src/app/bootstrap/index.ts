@@ -8,7 +8,11 @@ import { audioEffect } from '@/core/audioEffect';
 import { download, downloadFileNameOf } from '@/core/download';
 import { floatingLyric } from '@/core/floatingLyric';
 import { history } from '@/core/history';
-import { localMusic, migrateLegacyDownloads } from '@/core/localMusic';
+import {
+    isMediaScannerSupported,
+    localMusic,
+    migrateLegacyDownloads,
+} from '@/core/localMusic';
 import { lyric } from '@/core/lyric';
 import { mediaLibrary } from '@/core/mediaLibrary';
 import { mediaMeta } from '@/core/mediaMeta';
@@ -61,11 +65,14 @@ export async function bootstrap(): Promise<void> {
     }
     // 播放失败按需弹提示（并非所有错误码都提示用户）；app 生命周期常驻订阅
     player.subscribeError(error => {
-        // 本地曲拉不到源：文件在上次扫描后被移动 / 删除（库里还记着旧路径），或格式不支持 / 文件损坏
+        // 本地曲拉不到源：文件在上次扫描后被移动 / 删除（库里还记着旧路径），或格式不支持 / 文件损坏；
+        // iOS 无本地音乐全库扫描入口，改用不引导重新扫描的提示文案
         const messageKey =
             error.code === 'sourceUnavailable' &&
             isLocalPlatform(error.item.platform)
-                ? 'feedback.playback.localFileUnavailable'
+                ? isMediaScannerSupported
+                    ? 'feedback.playback.localFileUnavailable'
+                    : 'feedback.playback.localFileUnavailableNoScanner'
                 : PLAYBACK_ERROR_TOAST[error.code];
         if (messageKey) {
             showToast(t(messageKey), { type: 'error' });
