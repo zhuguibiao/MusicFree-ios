@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { useAtomValue } from 'jotai';
 import { useCallback, useMemo, useState } from 'react';
-import { StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
     useAnimatedScrollHandler,
     useSharedValue,
@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppBar } from '@/components/layout/AppBar';
 import { ContentColumn } from '@/components/layout/ContentColumn';
+import { FocusedStatusBar } from '@/components/layout/FocusedStatusBar';
 import { ImmersiveAppBar } from '@/components/layout/ImmersiveAppBar';
 import { MediaList } from '@/components/ui/MediaList';
 import { Text } from '@/components/ui/Text';
@@ -112,10 +113,10 @@ export function MusicCollectionDetail({ source }: MusicCollectionDetailProps) {
     const gutter = useContentGutter();
     // 横屏用普通 AppBar，StatusBar 得自己渲染（页面 Screen 关了 statusBar，原本由 ImmersiveAppBar 承担）
     const chromeIsDark = useAtomValue(chromeIsDarkAtom);
-    // 列表底部让出安全区：无播放条时最后一行不被系统手势区遮挡；有播放条时其在流内自承接
+    // 列表底部让出安全区：无播放条时最后一行不被系统手势区遮挡；有播放条时其在流内自承接，不再叠加
     const listContentStyle = useMemo(
-        () => ({ paddingBottom: insets.bottom }),
-        [insets.bottom],
+        () => ({ paddingBottom: hasMusicBar ? 0 : insets.bottom }),
+        [hasMusicBar, insets.bottom],
     );
     const scrollY = useSharedValue(0);
     const onScroll = useAnimatedScrollHandler(event => {
@@ -290,7 +291,7 @@ export function MusicCollectionDetail({ source }: MusicCollectionDetailProps) {
     if (detailLayout === 'panes') {
         return (
             <View style={styles.container}>
-                <StatusBar
+                <FocusedStatusBar
                     barStyle={chromeIsDark ? 'light-content' : 'dark-content'}
                 />
                 <AppBar

@@ -8,13 +8,14 @@ import {
     useState,
 } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppBar } from '@/components/layout/AppBar';
 import { PaperPane } from '@/components/layout/PaperPane';
 import { Screen } from '@/components/layout/Screen';
 import { Input } from '@/components/ui/Input';
 import { MediaList } from '@/components/ui/MediaList';
-import { player } from '@/core/player';
+import { player, useHasCurrentMusic } from '@/core/player';
 import { useBackAction } from '@/hooks/useBackAction';
 import { useT } from '@/i18n';
 import { claim } from '@/infra/stash';
@@ -55,6 +56,12 @@ const EMPTY: readonly MusicItem[] = [];
 export default function SearchInListScreen() {
     const t = useT();
     const back = useBackAction();
+    const insets = useSafeAreaInsets();
+    const hasCurrent = useHasCurrentMusic();
+    const listContentStyle = useMemo(
+        () => ({ paddingBottom: hasCurrent ? 0 : insets.bottom }),
+        [hasCurrent, insets.bottom],
+    );
     // 列表挂载让位给进场转场：转场结束前不挂 MediaList，避免首屏行渲染把转场堵在后面
     const entered = useScreenEntered();
     const route =
@@ -119,8 +126,9 @@ export default function SearchInListScreen() {
         [playFrom, openItemMenu],
     );
 
+    // 底部安全区由 MusicBar 在场时自承接，缺席时由列表底部 padding 让出，避免叠加双倍底距
     return (
-        <Screen edges={['bottom']}>
+        <Screen edges={[]}>
             <AppBar
                 leading={back}
                 contentWidth="list"
@@ -153,6 +161,7 @@ export default function SearchInListScreen() {
                             isLoading={!matched}
                             maintainVisibleContentPosition={false}
                             keyboardShouldPersistTaps="handled"
+                            contentContainerStyle={listContentStyle}
                             empty={{
                                 icon: 'search',
                                 title: t('searchInList.noResults'),

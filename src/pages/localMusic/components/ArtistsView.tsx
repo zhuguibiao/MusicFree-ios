@@ -5,6 +5,7 @@ import { ListItem } from '@/components/ui/ListItem';
 import { MediaList } from '@/components/ui/MediaList';
 import { Text } from '@/components/ui/Text';
 import { useLocalCollections } from '@/core/localMusic';
+import { useHasCurrentMusic } from '@/core/player';
 import { useT } from '@/i18n';
 import { firstNonBlank } from '@/utils/text';
 
@@ -65,11 +66,12 @@ export function ArtistsView({
 }) {
     const t = useT();
     const insets = useSafeAreaInsets();
+    const hasCurrent = useHasCurrentMusic();
     const artists = useLocalCollections('artists');
 
     const contentStyle = useMemo(
-        () => ({ paddingBottom: insets.bottom }),
-        [insets.bottom],
+        () => ({ paddingBottom: hasCurrent ? 0 : insets.bottom }),
+        [hasCurrent, insets.bottom],
     );
 
     const renderItem = useCallback(

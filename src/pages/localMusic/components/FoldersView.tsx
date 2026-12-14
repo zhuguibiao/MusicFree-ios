@@ -5,6 +5,7 @@ import { ListItem } from '@/components/ui/ListItem';
 import { MediaList } from '@/components/ui/MediaList';
 import { Text } from '@/components/ui/Text';
 import { useLocalCollections } from '@/core/localMusic';
+import { useHasCurrentMusic } from '@/core/player';
 import { useT } from '@/i18n';
 
 import { CollectionCover } from './CollectionCover';
@@ -57,11 +58,12 @@ export function FoldersView({
 }) {
     const t = useT();
     const insets = useSafeAreaInsets();
+    const hasCurrent = useHasCurrentMusic();
     const folders = useLocalCollections('folders');
 
     const contentStyle = useMemo(
-        () => ({ paddingBottom: insets.bottom }),
-        [insets.bottom],
+        () => ({ paddingBottom: hasCurrent ? 0 : insets.bottom }),
+        [hasCurrent, insets.bottom],
     );
 
     const renderItem = useCallback(

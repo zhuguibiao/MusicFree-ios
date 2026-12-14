@@ -51,8 +51,9 @@ export default function SearchPage() {
         [setDraftQuery, setSubmittedQuery, setPhase],
     );
 
+    // 底部安全区由 MusicBar 在场时自承接，缺席时由子滚动容器按需让出，避免与 Screen edges 叠加成双倍底距
     return (
-        <Screen edges={['bottom']}>
+        <Screen edges={[]}>
             <AppBar
                 leading={back}
                 center={

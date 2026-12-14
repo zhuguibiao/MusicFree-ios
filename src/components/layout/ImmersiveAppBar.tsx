@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAtomValue } from 'jotai';
 import { useState } from 'react';
-import { StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
     Extrapolation,
     interpolate,
@@ -31,6 +31,7 @@ import { useT } from '@/i18n';
 import { colord } from '@/utils/color';
 
 import { appBarHeightFor, appBarRowStyleFor } from './appBarLayout';
+import { FocusedStatusBar } from './FocusedStatusBar';
 
 import type { IconName } from '@/components/ui/icons.generated';
 import type { ContentColumnKind } from '@/hooks/useContentColumn';
@@ -206,7 +207,7 @@ export function ImmersiveAppBar({
             pointerEvents="box-none"
             style={[styles.root, { paddingTop: insets.top }]}
         >
-            <StatusBar
+            <FocusedStatusBar
                 barStyle={pastCover ? surfaceBarStyle : 'light-content'}
             />
             <Animated.View

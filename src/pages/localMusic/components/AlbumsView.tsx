@@ -8,6 +8,7 @@ import { usePressAnimation } from '@/components/hooks/usePressAnimation';
 import { ContentUnavailable } from '@/components/ui/ContentUnavailable';
 import { Text } from '@/components/ui/Text';
 import { useLocalCollections } from '@/core/localMusic';
+import { useHasCurrentMusic } from '@/core/player';
 import { space } from '@/design';
 import {
     gridColumnsForAvailable,
@@ -85,6 +86,7 @@ export function AlbumsView({
 }) {
     const t = useT();
     const insets = useSafeAreaInsets();
+    const hasCurrent = useHasCurrentMusic();
     const albums = useLocalCollections('albums');
     // 等权封面格：宽屏加列铺满，手机上算出来仍是两列
     const windowColumns = useGridColumns(COVER_IDEAL_WIDTH);
@@ -100,10 +102,10 @@ export function AlbumsView({
     const contentStyle = useMemo(
         () => ({
             padding: space.sm,
-            paddingBottom: insets.bottom,
+            paddingBottom: hasCurrent ? space.sm : insets.bottom,
             ...(albums.length === 0 ? { flexGrow: 1 } : null),
         }),
-        [insets.bottom, albums.length],
+        [hasCurrent, insets.bottom, albums.length],
     );
 
     const renderItem = useCallback(

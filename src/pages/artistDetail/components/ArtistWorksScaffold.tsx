@@ -2,7 +2,6 @@ import { useNavigation } from '@react-navigation/native';
 import { useAtomValue } from 'jotai';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-    StatusBar,
     StyleSheet,
     useWindowDimensions,
     View,
@@ -20,10 +19,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppBar } from '@/components/layout/AppBar';
 import { appBarHeightFor } from '@/components/layout/appBarLayout';
+import { FocusedStatusBar } from '@/components/layout/FocusedStatusBar';
 import { ImmersiveAppBar } from '@/components/layout/ImmersiveAppBar';
 import { SubstrateLayer } from '@/components/layout/SubstrateLayer';
 import { useOnSubstrate } from '@/components/layout/SubstrateScope';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
+import { useHasCurrentMusic } from '@/core/player';
 import { chromeIsDarkAtom, layout, space, useColors, zIndex } from '@/design';
 import { useCompactHeight } from '@/hooks/useCompactHeight';
 import { useLayoutClass } from '@/hooks/useLayoutClass';
@@ -79,6 +80,8 @@ export function ArtistWorksScaffold({
     const t = useT();
     const colors = useColors();
     const insets = useSafeAreaInsets();
+    const hasCurrent = useHasCurrentMusic();
+    const bottomInset = hasCurrent ? 0 : insets.bottom;
     const window = useWindowDimensions();
     const onSubstrate = useOnSubstrate();
     const layoutClass = useLayoutClass();
@@ -161,23 +164,23 @@ export function ArtistWorksScaffold({
         transform: [{ translateY: -scrollY.value }],
     }));
 
-    // 列表顶部让出封面 + Tabs 占位 + 首行留白（封面已移出列表、以 absolute 盖在此区）
+    // 列表顶部让出封面 + Tabs 占位 + 首行留白；底部仅在无 MusicBar 时让出安全区
     const contentContainerStyle = useMemo<ViewStyle>(
         () => ({
             paddingTop:
                 ARTIST_COVER_HEIGHT + (hasTabs ? TABS_HEIGHT : 0) + space.md,
-            paddingBottom: insets.bottom,
+            paddingBottom: bottomInset,
             maxWidth: CONTENT_MAX_WIDTH,
             width: '100%',
             alignSelf: 'center',
             ...tabletWidth,
         }),
-        [insets.bottom, hasTabs, tabletWidth],
+        [bottomInset, hasTabs, tabletWidth],
     );
-    // 横屏：无折叠、无浮层，列表只留顶部呼吸与底部安全区
+    // 横屏：无折叠、无浮层，列表只留顶部呼吸与（无播放条时的）底部安全区
     const wideContentContainerStyle = useMemo<ViewStyle>(
-        () => ({ paddingTop: space.md, paddingBottom: insets.bottom }),
-        [insets.bottom],
+        () => ({ paddingTop: space.md, paddingBottom: bottomInset }),
+        [bottomInset],
     );
     // 横屏右栏实测宽：专辑网格的列数要按栏宽算，不能按整窗（否则 880 的栏里塞进 6 列）
     const [worksPaneWidth, setWorksPaneWidth] = useState(0);
@@ -191,7 +194,7 @@ export function ArtistWorksScaffold({
     if (layoutClass === 'tabletLandscape') {
         return (
             <View style={styles.root}>
-                <StatusBar
+                <FocusedStatusBar
                     barStyle={chromeIsDark ? 'light-content' : 'dark-content'}
                 />
                 <AppBar

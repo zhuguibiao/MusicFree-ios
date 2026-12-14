@@ -1,6 +1,6 @@
 import { useAtomValue } from 'jotai';
 import { type ReactNode } from 'react';
-import { StatusBar, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/design';
 import { colord } from '@/utils/color';
 
+import { FocusedStatusBar } from './FocusedStatusBar';
 import { SubstrateLayer } from './SubstrateLayer';
 import { SubstrateScope } from './SubstrateScope';
 
@@ -76,7 +77,7 @@ export function Screen({
         <View style={[styles.root, { backgroundColor: colors[background] }]}>
             {/* 壁纸铺在安全区之外：绝对定位以内边距盒为参照，放进 SafeAreaView 会一起缩进去 */}
             {onSubstrate ? <SubstrateLayer /> : null}
-            {statusBar ? <StatusBar barStyle={barStyle} /> : null}
+            {statusBar ? <FocusedStatusBar barStyle={barStyle} /> : null}
             {/* 只有真正透出壁纸的页面才让文字吃自适配阴影：模态浮层与沉浸播放页背后没有壁纸 */}
             <SubstrateScope onSubstrate={onSubstrate}>
                 <SafeAreaView

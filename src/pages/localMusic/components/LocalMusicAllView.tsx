@@ -7,7 +7,7 @@ import { ContentColumn } from '@/components/layout/ContentColumn';
 import { MediaList } from '@/components/ui/MediaList';
 import { paneRowStyleFor } from '@/components/ui/mediaListLayout';
 import { localMusic, useLocalMusicList, useLocalSort } from '@/core/localMusic';
-import { player } from '@/core/player';
+import { player, useHasCurrentMusic } from '@/core/player';
 import { useLayoutClass } from '@/hooks/useLayoutClass';
 import { useT } from '@/i18n';
 import { mediaKey } from '@/utils/media';
@@ -44,12 +44,13 @@ export function LocalMusicAllView() {
     const t = useT();
     const navigation = useNavigation();
     const insets = useSafeAreaInsets();
+    const hasCurrent = useHasCurrentMusic();
     const musicList = useLocalMusicList();
     const sort = useLocalSort();
 
     const listContentStyle = useMemo(
-        () => ({ paddingBottom: insets.bottom }),
-        [insets.bottom],
+        () => ({ paddingBottom: hasCurrent ? 0 : insets.bottom }),
+        [hasCurrent, insets.bottom],
     );
 
     const playFrom = useCallback(

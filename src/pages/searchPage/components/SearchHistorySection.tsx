@@ -1,9 +1,11 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Text } from '@/components/ui/Text';
+import { useHasCurrentMusic } from '@/core/player';
 import { space } from '@/design';
 import { useContentGutter } from '@/hooks/useContentColumn';
 import { useT } from '@/i18n';
@@ -23,6 +25,15 @@ export function SearchHistorySection({
 }) {
     const t = useT();
     const history = useSearchHistory();
+    const insets = useSafeAreaInsets();
+    const hasCurrent = useHasCurrentMusic();
+    const chipsStyle = useMemo(
+        () => [
+            styles.chips,
+            { paddingBottom: space.lg + (hasCurrent ? 0 : insets.bottom) },
+        ],
+        [hasCurrent, insets.bottom],
+    );
     const clear = useCallback(async () => {
         const ok = await showConfirmDialog({
             title: t('search.clearHistoryConfirm.title'),
@@ -55,7 +66,7 @@ export function SearchHistorySection({
             </View>
             <ScrollView
                 style={styles.scroll}
-                contentContainerStyle={styles.chips}
+                contentContainerStyle={chipsStyle}
                 keyboardShouldPersistTaps="handled"
                 automaticallyAdjustKeyboardInsets
             >
@@ -85,7 +96,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: space.lg,
         /** 头部行被 ghost「清除」按钮撑到 controlHeight.sm，标题在其中居中后上下各自带约 9dp 留白，与此处相加才接近内容线 */
         paddingTop: space.sm,
-        paddingBottom: space.lg,
     },
     /** 不设 marginBottom：头部行自带的约 9dp 下留白加 chips 容器的纵向内距已够拉开，且小于头部上方间距，标题才与历史项归成一组 */
     header: {

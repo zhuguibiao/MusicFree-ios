@@ -1,9 +1,10 @@
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useAtomValue } from 'jotai';
 import { useEffect, useState, type ReactNode } from 'react';
-import { StatusBar, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppBar } from '@/components/layout/AppBar';
+import { FocusedStatusBar } from '@/components/layout/FocusedStatusBar';
 import { Screen } from '@/components/layout/Screen';
 import { ContentUnavailable } from '@/components/ui/ContentUnavailable';
 import { Loading } from '@/components/ui/Loading';
@@ -105,7 +106,7 @@ function StaticFrame({
 }) {
     return (
         <View style={styles.body}>
-            <StatusBar barStyle={barStyle} />
+            <FocusedStatusBar barStyle={barStyle} />
             <AppBar leading={back} />
             <View style={styles.fill}>{children}</View>
         </View>

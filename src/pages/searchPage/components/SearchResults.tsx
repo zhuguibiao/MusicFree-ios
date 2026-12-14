@@ -1,9 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
-import { memo, useCallback, useLayoutEffect, useRef } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MediaList } from '@/components/ui/MediaList';
 import { config } from '@/core/config';
-import { player } from '@/core/player';
+import { player, useHasCurrentMusic } from '@/core/player';
 import { useT } from '@/i18n';
 import { stash } from '@/infra/stash';
 import { mediaKey } from '@/utils/media';
@@ -39,6 +40,12 @@ export const SearchResults = memo(function SearchResultsView({
 }) {
     const t = useT();
     const navigation = useNavigation();
+    const insets = useSafeAreaInsets();
+    const hasCurrent = useHasCurrentMusic();
+    const listContentStyle = useMemo(
+        () => ({ paddingBottom: hasCurrent ? 0 : insets.bottom }),
+        [hasCurrent, insets.bottom],
+    );
     const {
         items,
         isLoading,
@@ -163,6 +170,7 @@ export const SearchResults = memo(function SearchResultsView({
             onEndReached={loadMore}
             isFetchNextPageError={isFetchNextPageError}
             onRetryNextPage={loadMore}
+            contentContainerStyle={listContentStyle}
             empty={
                 isError
                     ? {
