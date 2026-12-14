@@ -1,0 +1,141 @@
+name: Build iOS IPA
+run-name: 构建 iOS IPA · ${{ github.ref_name }}
+
+# 在 GitHub 托管的 macOS Runner 上编译无签名 Release iOS .app 并用 ditto 打包为可直接自签的 .ipa：
+#   - 推送形如 v1.0.1-ios 的 Tag：自动编译、上传 Artifact，并创建/挂载到对应 GitHub Release；
+#   - 手动触发 workflow_dispatch：仅上传 Artifact（保留 30 天），便于发版前冒烟验证。
+on:
+  push:
+    tags:
+      - 'v*-ios'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'IPA 文件名版本标识（留空则自动读取 Tag 或 package.json 版本）'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    name: Build Unsigned Release IPA (arm64)
+    if: github.event_name == 'push' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository (with nested submodules)
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Pin NODE_BINARY for Xcode script phases
+        run: |
+          set -euo pipefail
+          NODE_BIN="$(command -v node)"
+          echo "Using NODE_BINARY=${NODE_BIN}"
+          printf 'export NODE_BINARY=%s\n' "${NODE_BIN}" > ios/.xcode.env.local
+
+      - name: Cache CocoaPods and React Native prebuilt artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/Library/Caches/ReactNative
+          key: ios-pods-${{ runner.os }}-${{ hashFiles('ios/Podfile.lock', 'ios/Podfile') }}
+          restore-keys: |
+            ios-pods-${{ runner.os }}-
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        env:
+          LANG: en_US.UTF-8
+        run: pod install
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_VERSION}" ]; then
+            VERSION="${INPUT_VERSION}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            PKG_VER="$(node -p "require('./package.json').version")"
+            VERSION="v${PKG_VER}-ios"
+          fi
+          IPA_NAME="MusicFree-${VERSION}.ipa"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "ipa_name=${IPA_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved IPA artifact: ${IPA_NAME}"
+
+      - name: Build unsigned Release app (generic/platform=iOS)
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -workspace MusicFree.xcworkspace \
+            -scheme MusicFree \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-ci \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA with ditto
+        env:
+          IPA_NAME: ${{ steps.meta.outputs.ipa_name }}
+        run: |
+          set -euo pipefail
+          APP_PATH="ios/build-ci/Build/Products/Release-iphoneos/MusicFree.app"
+          test -d "${APP_PATH}"
+          test -f "${APP_PATH}/main.jsbundle"
+
+          rm -rf dist
+          mkdir -p dist/Payload
+          ditto "${APP_PATH}" "dist/Payload/MusicFree.app"
+          (
+            cd dist
+            ditto -c -k --sequesterRsrc --keepParent Payload "${IPA_NAME}"
+            shasum -a 256 "${IPA_NAME}" > "${IPA_NAME}.sha256"
+          )
+          ls -lh "dist/${IPA_NAME}" "dist/${IPA_NAME}.sha256"
+          cat "dist/${IPA_NAME}.sha256"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.ipa_name }}
+          path: |
+            dist/${{ steps.meta.outputs.ipa_name }}
+            dist/${{ steps.meta.outputs.ipa_name }}.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish GitHub Release on v*-ios tag
+        if: startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-ios')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/${{ steps.meta.outputs.ipa_name }}
+            dist/${{ steps.meta.outputs.ipa_name }}.sha256
+          generate_release_notes: true
