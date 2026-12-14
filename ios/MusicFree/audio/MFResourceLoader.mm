@@ -41,6 +41,8 @@ NSString *const MFPlaceholderPrefix = @"musicfree://resolve/";
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *taskToWriteOffset;
 /// taskIdentifier → 该响应是否可缓存（经 206/Content-Range 校验后置）
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *taskToCacheable;
+/// taskIdentifier → 待嗅探首包魔数的累积缓冲（仅 MIME 与扩展名均无法识别且从 offset 0 抓取时启用）
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSMutableData *> *taskToSniffBuffer;
 @end
 
 /// 请求已被系统取消或已结算：之后排队到达的解析 / 数据 / 结算回调一律跳过
@@ -78,6 +80,7 @@ static BOOL MFHasExplicitCookieHeader(NSDictionary<NSString *, NSString *> *head
         _requestToTask = [NSMapTable strongToStrongObjectsMapTable];
         _taskToWriteOffset = [NSMutableDictionary dictionary];
         _taskToCacheable = [NSMutableDictionary dictionary];
+        _taskToSniffBuffer = [NSMutableDictionary dictionary];
         // URLSession：delegate 回调到后台并发队列，内部再 hop 到 self.queue 保状态串行
         NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration defaultSessionConfiguration];
         cfg.requestCachePolicy = NSURLRequestReloadIgnoringLocalAndRemoteCacheData;  // 自管缓存，绕系统 URL cache
@@ -105,6 +108,7 @@ static BOOL MFHasExplicitCookieHeader(NSDictionary<NSString *, NSString *> *head
         [self.requestToTask removeAllObjects];
         [self.taskToWriteOffset removeAllObjects];
         [self.taskToCacheable removeAllObjects];
+        [self.taskToSniffBuffer removeAllObjects];
         [self.session invalidateAndCancel];
     });
 }
@@ -145,6 +149,7 @@ static BOOL MFHasExplicitCookieHeader(NSDictionary<NSString *, NSString *> *head
         [self.taskToRequest removeObjectForKey:@(task.taskIdentifier)];
         [self.taskToWriteOffset removeObjectForKey:@(task.taskIdentifier)];
         [self.taskToCacheable removeObjectForKey:@(task.taskIdentifier)];
+        [self.taskToSniffBuffer removeObjectForKey:@(task.taskIdentifier)];
         [task cancel];
     }
 }
@@ -228,7 +233,7 @@ static UTType *_Nullable MFSniffAudioType(NSData *head) {
     };
     if (at(0, "ID3")) return UTTypeMP3;
     if (at(0, "fLaC")) return [UTType typeWithIdentifier:@"org.xiph.flac"];
-    if (at(4, "ftyp")) return UTTypeMPEG4Audio;
+    if (at(4, "ftyp") || at(4, "styp")) return UTTypeMPEG4Audio;
     if (at(0, "RIFF") && at(8, "WAVE")) return UTTypeWAV;
     if (at(0, "FORM") && (at(8, "AIFF") || at(8, "AIFC"))) return UTTypeAIFF;
     if (at(0, "caff")) return [UTType typeWithIdentifier:@"com.apple.coreaudio-format"];
@@ -243,13 +248,76 @@ static BOOL MFIsUsableMediaType(UTType *_Nullable type) {
     return type && !type.isDynamic && [type conformsToType:UTTypeAudiovisualContent];
 }
 
+/// 按 MIME 映射具体音视频 UTType：补齐 iOS 系统表未收录或映射为 dyn.*/public.data 的常见流媒体别名
+static UTType *_Nullable MFResolveAudioTypeFromMIME(NSString *_Nullable rawMime) {
+    if (rawMime.length == 0) return nil;
+    NSRange semi = [rawMime rangeOfString:@";"];
+    NSString *cleaned = semi.location == NSNotFound ? rawMime : [rawMime substringToIndex:semi.location];
+    NSString *mime = [[cleaned stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
+    if (mime.length == 0 || [mime isEqualToString:@"application/octet-stream"] ||
+        [mime isEqualToString:@"binary/octet-stream"]) {
+        return nil;
+    }
+    UTType *alias = nil;
+    if ([mime isEqualToString:@"audio/x-flac"] || [mime isEqualToString:@"audio/flac"]) {
+        alias = [UTType typeWithIdentifier:@"org.xiph.flac"];
+    } else if ([mime isEqualToString:@"video/iso.segment"] || [mime isEqualToString:@"audio/mp4"] ||
+               [mime isEqualToString:@"audio/x-m4a"] || [mime isEqualToString:@"audio/m4a"] ||
+               [mime isEqualToString:@"audio/mp4a-latm"]) {
+        alias = UTTypeMPEG4Audio;
+    } else if ([mime isEqualToString:@"video/mp4"] || [mime isEqualToString:@"video/x-m4v"]) {
+        alias = UTTypeMPEG4Movie;
+    } else if ([mime isEqualToString:@"audio/aac"] || [mime isEqualToString:@"audio/aacp"] ||
+               [mime isEqualToString:@"audio/x-aac"]) {
+        alias = [UTType typeWithIdentifier:@"public.aac-audio"];
+    } else if ([mime isEqualToString:@"audio/mpeg"] || [mime isEqualToString:@"audio/mp3"] ||
+               [mime isEqualToString:@"audio/x-mp3"] || [mime isEqualToString:@"audio/mpeg3"]) {
+        alias = UTTypeMP3;
+    } else if ([mime isEqualToString:@"audio/wav"] || [mime isEqualToString:@"audio/x-wav"] ||
+               [mime isEqualToString:@"audio/wave"] || [mime isEqualToString:@"audio/vnd.wave"]) {
+        alias = UTTypeWAV;
+    } else if ([mime isEqualToString:@"audio/ogg"] || [mime isEqualToString:@"application/ogg"] ||
+               [mime isEqualToString:@"audio/opus"]) {
+        alias = [UTType typeWithIdentifier:@"org.xiph.ogg-audio"];
+    } else if ([mime isEqualToString:@"audio/aiff"] || [mime isEqualToString:@"audio/x-aiff"]) {
+        alias = UTTypeAIFF;
+    } else if ([mime isEqualToString:@"audio/x-caf"]) {
+        alias = [UTType typeWithIdentifier:@"com.apple.coreaudio-format"];
+    }
+    if (MFIsUsableMediaType(alias)) return alias;
+    UTType *systemType = [UTType typeWithMIMEType:mime];
+    return MFIsUsableMediaType(systemType) ? systemType : nil;
+}
+
+/// 按 URL/文件扩展名映射具体音视频 UTType：覆盖 B 站 DASH 纯音频段 .m4s（fMP4）等系统返回 dyn.* 的后缀
+static UTType *_Nullable MFResolveAudioTypeFromExtension(NSString *_Nullable rawExt) {
+    NSString *ext = rawExt.lowercaseString;
+    if (ext.length == 0) return nil;
+    UTType *alias = nil;
+    if ([ext isEqualToString:@"m4s"] || [ext isEqualToString:@"m4a"] ||
+        [ext isEqualToString:@"m4b"] || [ext isEqualToString:@"mp4a"]) {
+        alias = UTTypeMPEG4Audio;
+    } else if ([ext isEqualToString:@"flac"]) {
+        alias = [UTType typeWithIdentifier:@"org.xiph.flac"];
+    } else if ([ext isEqualToString:@"ogg"] || [ext isEqualToString:@"oga"] || [ext isEqualToString:@"opus"]) {
+        alias = [UTType typeWithIdentifier:@"org.xiph.ogg-audio"];
+    } else if ([ext isEqualToString:@"aac"]) {
+        alias = [UTType typeWithIdentifier:@"public.aac-audio"];
+    } else if ([ext isEqualToString:@"caf"]) {
+        alias = [UTType typeWithIdentifier:@"com.apple.coreaudio-format"];
+    }
+    if (MFIsUsableMediaType(alias)) return alias;
+    UTType *systemType = [UTType typeWithFilenameExtension:ext];
+    return MFIsUsableMediaType(systemType) ? systemType : nil;
+}
+
 /// 类型来源依次为：扩展名 → 文件资源的 contentType → 文件头魔数
 /// 读文件头失败时经 outError 给出 I/O 错误（与「格式不识别」区分）
 - (nullable UTType *)audioTypeForFileURL:(NSURL *)url
                                   handle:(NSFileHandle *)handle
                                    error:(NSError *_Nullable *_Nonnull)outError {
     *outError = nil;
-    UTType *type = url.pathExtension.length ? [UTType typeWithFilenameExtension:url.pathExtension] : nil;
+    UTType *type = MFResolveAudioTypeFromExtension(url.pathExtension);
     if (MFIsUsableMediaType(type)) return type;
     UTType *resourceType = nil;
     [url getResourceValue:&resourceType forKey:NSURLContentTypeKey error:nil];
@@ -402,8 +470,8 @@ static BOOL MFIsUsableMediaType(UTType *_Nullable type) {
             long long start = dr.currentOffset;
             NSInteger len = (NSInteger)(dr.requestedOffset + dr.requestedLength - dr.currentOffset);
             NSData *cached = len > 0 ? [self.cache cachedDataForKey:self.byteCacheKey offset:start length:len] : nil;
-            if (cached) {
-                if (request.contentInformationRequest) [self fillContentInfoFromCache:request.contentInformationRequest];
+            if (cached && (!request.contentInformationRequest ||
+                           [self fillContentInfoFromCache:request.contentInformationRequest])) {
                 [dr respondWithData:cached];
                 [request finishLoading];
                 return;
@@ -426,10 +494,13 @@ static BOOL MFIsUsableMediaType(UTType *_Nullable type) {
             [req setValue:[NSString stringWithFormat:@"bytes=%lld-", start] forHTTPHeaderField:@"Range"];
         } else {
             long long end = dr.requestedOffset + dr.requestedLength - 1;
+            // 首包同时携带 contentInformationRequest（常见如 AVPlayer 探针 bytes=0-1）时至少取前 16 字节，
+            // 以便在 CDN 返回 application/octet-stream 且 URL 无后缀时一次往返完成魔数嗅探
+            if (request.contentInformationRequest && start == 0 && end < 15) end = 15;
             [req setValue:[NSString stringWithFormat:@"bytes=%lld-%lld", start, end] forHTTPHeaderField:@"Range"];
         }
     } else {
-        [req setValue:@"bytes=0-1" forHTTPHeaderField:@"Range"];
+        [req setValue:@"bytes=0-15" forHTTPHeaderField:@"Range"];
     }
     NSURLSessionDataTask *task = [self.session dataTaskWithRequest:req];
     self.taskToRequest[@(task.taskIdentifier)] = request;
@@ -438,16 +509,31 @@ static BOOL MFIsUsableMediaType(UTType *_Nullable type) {
     [task resume];
 }
 
-/// 缓存命中时填 contentInformationRequest
+/// 缓存命中时填 contentInformationRequest；若旧缓存记的是 public.data 等非媒体泛型，尝试自愈并回写元数据
 - (BOOL)fillContentInfoFromCache:(AVAssetResourceLoadingContentInformationRequest *)info {
-    long long len = 0; NSString *type = nil;
-    if ([self.cache contentInfoForKey:self.byteCacheKey length:&len type:&type]) {
-        if (type) info.contentType = type;
-        if (len > 0) info.contentLength = len;
-        info.byteRangeAccessSupported = YES;
-        return YES;
+    long long len = 0; NSString *typeId = nil;
+    if (![self.cache contentInfoForKey:self.byteCacheKey length:&len type:&typeId]) {
+        return NO;
     }
-    return NO;
+    UTType *type = typeId.length ? [UTType typeWithIdentifier:typeId] : nil;
+    if (!MFIsUsableMediaType(type)) {
+        type = MFResolveAudioTypeFromExtension(self.resolvedURL.pathExtension);
+        if (!MFIsUsableMediaType(type)) {
+            NSData *head = [self.cache cachedDataForKey:self.byteCacheKey offset:0 length:16];
+            if (head.length > 0) type = MFSniffAudioType(head);
+        }
+        if (!MFIsUsableMediaType(type)) return NO;
+        NSString *healed = [self allowedIdentifierFor:type request:info] ?: type.identifier;
+        [self.cache storeContentInfoForKey:self.byteCacheKey length:len type:healed];
+        typeId = healed;
+    } else {
+        NSString *allowed = [self allowedIdentifierFor:type request:info];
+        if (allowed) typeId = allowed;
+    }
+    info.contentType = typeId;
+    if (len > 0) info.contentLength = len;
+    info.byteRangeAccessSupported = YES;
+    return YES;
 }
 
 #pragma mark - NSURLSessionDataDelegate（hop 到 self.queue 保状态串行）
@@ -489,13 +575,20 @@ didReceiveResponse:(NSURLResponse *)response
             return;
         }
         BOOL canCache = cacheable && [self cacheUsable];
-        self.taskToCacheable[@(dataTask.taskIdentifier)] = @(canCache);
+        NSNumber *taskKey = @(dataTask.taskIdentifier);
+        self.taskToCacheable[taskKey] = @(canCache);
         if (request.contentInformationRequest) {
             [self fillContentInfo:request.contentInformationRequest fromResponse:response];
-            if (canCache) {
-                [self.cache storeContentInfoForKey:self.byteCacheKey
-                                            length:request.contentInformationRequest.contentLength
-                                              type:request.contentInformationRequest.contentType];
+            if (request.contentInformationRequest.contentType.length > 0) {
+                if (canCache) {
+                    [self.cache storeContentInfoForKey:self.byteCacheKey
+                                                length:request.contentInformationRequest.contentLength
+                                                  type:request.contentInformationRequest.contentType];
+                }
+            } else if (expectedStart == 0) {
+                // MIME 与 URL 扩展名均未给出具体音频类型：等首包到达后嗅探前 16 字节魔数再补填 contentType
+                self.taskToSniffBuffer[taskKey] = [NSMutableData dataWithCapacity:16];
+                return;
             }
         }
         if (!request.dataRequest) { [request finishLoading]; [self cleanupRequest:request]; disp = NSURLSessionResponseCancel; }
@@ -507,24 +600,41 @@ didReceiveResponse:(NSURLResponse *)response
           dataTask:(NSURLSessionDataTask *)dataTask
     didReceiveData:(NSData *)data {
     dispatch_async(self.queue, ^{
-        AVAssetResourceLoadingRequest *request = self.taskToRequest[@(dataTask.taskIdentifier)];
+        NSNumber *taskKey = @(dataTask.taskIdentifier);
+        AVAssetResourceLoadingRequest *request = self.taskToRequest[taskKey];
         if (MFIsSettled(request)) return;
         AVAssetResourceLoadingDataRequest *dr = request.dataRequest;
-        if (!dr) return;
+        NSMutableData *sniffBuf = self.taskToSniffBuffer[taskKey];
+        if (!dr && !sniffBuf) return;
         // 缓存写入：真实网络 offset 写整块（bytes 有效，独立于给 AVPlayer 的裁剪）
-        if ([self.taskToCacheable[@(dataTask.taskIdentifier)] boolValue] && self.cache) {
-            NSNumber *off = self.taskToWriteOffset[@(dataTask.taskIdentifier)];
+        if ([self.taskToCacheable[taskKey] boolValue] && self.cache) {
+            NSNumber *off = self.taskToWriteOffset[taskKey];
             if (off) {
                 [self.cache storeData:data forKey:self.byteCacheKey atOffset:off.longLongValue];
-                self.taskToWriteOffset[@(dataTask.taskIdentifier)] = @(off.longLongValue + (long long)data.length);
+                self.taskToWriteOffset[taskKey] = @(off.longLongValue + (long long)data.length);
             }
         }
+        NSData *payload = data;
+        if (sniffBuf) {
+            [sniffBuf appendData:data];
+            if (sniffBuf.length < 16) return;
+            [self.taskToSniffBuffer removeObjectForKey:taskKey];
+            [self applySniffedContentInfoFromData:sniffBuf
+                                          request:request
+                                        cacheable:[self.taskToCacheable[taskKey] boolValue]];
+            if (!dr) {
+                [request finishLoading];
+                [self cleanupRequest:request];
+                return;
+            }
+            payload = sniffBuf;
+        }
         // 喂给 AVPlayer：有限区间裁剪到请求范围内（防服务器返 200 全量/206 超长喂溢出）
-        NSData *toRespond = data;
+        NSData *toRespond = payload;
         if (!dr.requestsAllDataToEndOfResource) {
             long long remaining = dr.requestedOffset + dr.requestedLength - dr.currentOffset;
             if (remaining <= 0) toRespond = nil;
-            else if ((long long)data.length > remaining) toRespond = [data subdataWithRange:NSMakeRange(0, (NSUInteger)remaining)];
+            else if ((long long)payload.length > remaining) toRespond = [payload subdataWithRange:NSMakeRange(0, (NSUInteger)remaining)];
         }
         if (toRespond.length) [dr respondWithData:toRespond];
         // 有限区间满足即完成、取消多余下载
@@ -540,17 +650,36 @@ didReceiveResponse:(NSURLResponse *)response
               task:(NSURLSessionTask *)task
 didCompleteWithError:(nullable NSError *)error {
     dispatch_async(self.queue, ^{
-        AVAssetResourceLoadingRequest *request = self.taskToRequest[@(task.taskIdentifier)];
+        NSNumber *taskKey = @(task.taskIdentifier);
+        AVAssetResourceLoadingRequest *request = self.taskToRequest[taskKey];
         if (!request) return;
-        [self.taskToRequest removeObjectForKey:@(task.taskIdentifier)];
+        BOOL canCache = [self.taskToCacheable[taskKey] boolValue];
+        NSMutableData *sniffBuf = self.taskToSniffBuffer[taskKey];
+        [self.taskToRequest removeObjectForKey:taskKey];
         [self.requestToTask removeObjectForKey:request];
-        [self.taskToWriteOffset removeObjectForKey:@(task.taskIdentifier)];
-        [self.taskToCacheable removeObjectForKey:@(task.taskIdentifier)];
+        [self.taskToWriteOffset removeObjectForKey:taskKey];
+        [self.taskToCacheable removeObjectForKey:taskKey];
+        [self.taskToSniffBuffer removeObjectForKey:taskKey];
         if (MFIsSettled(request)) return;
         if (error) {
             if (error.code == NSURLErrorCancelled) return;  // 主动取消/已满足，忽略
             [request finishLoadingWithError:error];
         } else {
+            if (sniffBuf.length > 0) {
+                [self applySniffedContentInfoFromData:sniffBuf request:request cacheable:canCache];
+                AVAssetResourceLoadingDataRequest *dr = request.dataRequest;
+                if (dr) {
+                    NSData *toRespond = sniffBuf;
+                    if (!dr.requestsAllDataToEndOfResource) {
+                        long long remaining = dr.requestedOffset + dr.requestedLength - dr.currentOffset;
+                        if (remaining <= 0) toRespond = nil;
+                        else if ((long long)sniffBuf.length > remaining) {
+                            toRespond = [sniffBuf subdataWithRange:NSMakeRange(0, (NSUInteger)remaining)];
+                        }
+                    }
+                    if (toRespond.length) [dr respondWithData:toRespond];
+                }
+            }
             [request finishLoading];  // all-data 请求下到 EOF
         }
     });
@@ -581,11 +710,14 @@ didCompleteWithError:(nullable NSError *)error {
 
 - (void)fillContentInfo:(AVAssetResourceLoadingContentInformationRequest *)info
            fromResponse:(NSURLResponse *)response {
-    // contentType：MIME → UTType 标识（iOS14+）
-    NSString *mime = response.MIMEType;
-    if (mime) {
-        UTType *t = [UTType typeWithMIMEType:mime];
-        if (t.identifier) info.contentType = t.identifier;
+    // contentType：MIME（含流媒体别名，排除 application/octet-stream 等泛型）→ URL 扩展名（如 .m4s）
+    // 仍未能识别时保持 nil，由首包前 16 字节魔数嗅探补齐
+    UTType *t = MFResolveAudioTypeFromMIME(response.MIMEType);
+    if (!t) t = MFResolveAudioTypeFromExtension(response.URL.pathExtension);
+    if (!t) t = MFResolveAudioTypeFromExtension(self.resolvedURL.pathExtension);
+    if (t) {
+        NSString *ident = [self allowedIdentifierFor:t request:info] ?: t.identifier;
+        if (ident.length > 0) info.contentType = ident;
     }
     long long total = response.expectedContentLength;  // 200 时=全长；206 时=剩余段长
     info.byteRangeAccessSupported = NO;
@@ -604,6 +736,21 @@ didCompleteWithError:(nullable NSError *)error {
         }
     }
     if (total > 0) info.contentLength = total;
+}
+
+- (void)applySniffedContentInfoFromData:(NSData *)head
+                                request:(AVAssetResourceLoadingRequest *)request
+                              cacheable:(BOOL)cacheable {
+    AVAssetResourceLoadingContentInformationRequest *info = request.contentInformationRequest;
+    if (!info || info.contentType.length > 0) return;
+    UTType *sniffed = MFSniffAudioType(head);
+    if (!MFIsUsableMediaType(sniffed)) return;
+    NSString *ident = [self allowedIdentifierFor:sniffed request:info] ?: sniffed.identifier;
+    if (ident.length == 0) return;
+    info.contentType = ident;
+    if (cacheable && self.cache) {
+        [self.cache storeContentInfoForKey:self.byteCacheKey length:info.contentLength type:ident];
+    }
 }
 
 - (void)finishRequest:(AVAssetResourceLoadingRequest *)request withResolveError:(nullable NSError *)err {
