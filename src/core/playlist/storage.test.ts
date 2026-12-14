@@ -1,3 +1,5 @@
+import { setIosSandboxDocumentsDir } from '@/infra/iosSandbox';
+
 import {
     PLAYLIST_INDEX_STORE_ID,
     playlistStoreId,
@@ -252,6 +254,37 @@ describe('写 + round-trip', () => {
         expect(result.status).toBe('valid');
         if (result.status === 'valid') {
             expect(result.value).toEqual(summaries);
+        }
+    });
+
+    it('iOS 容器 UUID 变化后 readIndex 重锚定歌单自定义封面 URI', () => {
+        const OLD =
+            '/var/mobile/Containers/Data/Application/11111111-2222-3333-4444-555555555555/Documents';
+        const NEW =
+            '/var/mobile/Containers/Data/Application/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE/Documents';
+        const store = fakeStore();
+        writeIndex(store, [
+            {
+                id: 'u1',
+                kind: 'user',
+                title: 't',
+                hasCustomArtwork: true,
+                artwork: `file://${OLD}/playlist-artwork/u1-abc.jpg`,
+                musicCount: 1,
+                createdAt: 5,
+            },
+        ]);
+        setIosSandboxDocumentsDir(NEW);
+        try {
+            const result = readIndex(store);
+            expect(result.status).toBe('valid');
+            if (result.status === 'valid') {
+                expect(result.value[0]?.artwork).toBe(
+                    `file://${NEW}/playlist-artwork/u1-abc.jpg`,
+                );
+            }
+        } finally {
+            setIosSandboxDocumentsDir('');
         }
     });
 

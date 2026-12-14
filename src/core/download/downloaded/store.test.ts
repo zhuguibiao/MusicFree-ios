@@ -7,7 +7,10 @@
  */
 import { getDefaultStore } from 'jotai';
 
+import { setIosSandboxDocumentsDir } from '@/infra/iosSandbox';
+
 import {
+    coerceDownloadedEntry,
     downloadedAtom,
     getDownloadedEntries,
     openDownloadedStore,
@@ -126,5 +129,23 @@ describe('镜像时效', () => {
         expect(getDownloadedEntries().has(entryOf('batch-c').mediaKey)).toBe(
             true,
         );
+    });
+
+    it('iOS 容器 UUID 变化后 coerceDownloadedEntry 重锚定已下载文件路径', () => {
+        const OLD =
+            '/var/mobile/Containers/Data/Application/11111111-2222-3333-4444-555555555555/Documents';
+        const NEW =
+            '/var/mobile/Containers/Data/Application/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE/Documents';
+        setIosSandboxDocumentsDir(NEW);
+        try {
+            const raw = entryOf('ios-uuid');
+            const parsed = coerceDownloadedEntry({
+                ...raw,
+                file: { ...raw.file, path: `${OLD}/download/ios-uuid.mp3` },
+            });
+            expect(parsed?.file.path).toBe(`${NEW}/download/ios-uuid.mp3`);
+        } finally {
+            setIosSandboxDocumentsDir('');
+        }
     });
 });

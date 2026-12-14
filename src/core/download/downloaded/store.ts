@@ -17,6 +17,7 @@
 import { getDefaultStore } from 'jotai';
 import { atomWithLazy } from 'jotai/utils';
 
+import { reanchorIosPath } from '@/infra/iosSandbox';
 import {
     getObject,
     getOrCreateMMKV,
@@ -222,7 +223,7 @@ function coerceFile(raw: unknown): DownloadedFile | undefined {
         return undefined;
     }
     return {
-        path: f.path,
+        path: reanchorIosPath(f.path),
         extension: f.extension,
         sizeBytes: f.sizeBytes as number,
         completedAt: f.completedAt as number,

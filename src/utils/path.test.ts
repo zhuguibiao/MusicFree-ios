@@ -7,8 +7,11 @@ import {
     isSameFilePath,
     isUnderDir,
     normalizeAbsoluteDir,
+    reanchorIosSandboxPath,
+    reanchorIosSandboxUri,
     stripFileScheme,
     stripTrailingSlash,
+    toLogicalIdentityPath,
 } from './path';
 
 describe('isUnderDir', () => {
@@ -119,5 +122,111 @@ describe('stripFileScheme & isSameFilePath (#674)', () => {
         expect(filePathKey('/mnt/sdcard/Music/a.mp3')).toBe(
             '/storage/emulated/0/Music/a.mp3',
         );
+    });
+});
+
+describe('iOS 沙盒容器路径重锚定与逻辑身份归一', () => {
+    const OLD_UUID = '11111111-2222-3333-4444-555555555555';
+    const NEW_UUID = 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE';
+    const OLD_DOCS = `/var/mobile/Containers/Data/Application/${OLD_UUID}/Documents`;
+    const OLD_PRIVATE_DOCS = `/private/var/mobile/Containers/Data/Application/${OLD_UUID}/Documents`;
+    const NEW_DOCS = `/var/mobile/Containers/Data/Application/${NEW_UUID}/Documents`;
+    const SIM_OLD_DOCS = `/Users/alice/Library/Developer/CoreSimulator/Devices/99999999-8888-7777-6666-555555555555/data/Containers/Data/Application/${OLD_UUID}/Documents`;
+    const MAC_OLD_DOCS = `/Users/alice/Library/Containers/${OLD_UUID}/Data/Documents`;
+
+    it('reanchorIosSandboxPath：真机 / private / 模拟器 / Mac 容器均重锚定到当前 Documents', () => {
+        expect(
+            reanchorIosSandboxPath(`${OLD_DOCS}/download/a.mp3`, NEW_DOCS),
+        ).toBe(`${NEW_DOCS}/download/a.mp3`);
+        expect(
+            reanchorIosSandboxPath(
+                `${OLD_PRIVATE_DOCS}/playlist-artwork/1.jpg`,
+                `${NEW_DOCS}/`,
+            ),
+        ).toBe(`${NEW_DOCS}/playlist-artwork/1.jpg`);
+        expect(
+            reanchorIosSandboxPath(`${SIM_OLD_DOCS}/download/b.flac`, NEW_DOCS),
+        ).toBe(`${NEW_DOCS}/download/b.flac`);
+        expect(
+            reanchorIosSandboxPath(`${MAC_OLD_DOCS}/download/c.mp3`, NEW_DOCS),
+        ).toBe(`${NEW_DOCS}/download/c.mp3`);
+        expect(reanchorIosSandboxPath(OLD_DOCS, NEW_DOCS)).toBe(NEW_DOCS);
+    });
+
+    it('reanchorIosSandboxPath：守住段边界、不误改非沙盒路径，且当前目录非 iOS 沙盒时为 no-op', () => {
+        expect(
+            reanchorIosSandboxPath(
+                `/var/mobile/Containers/Data/Application/${OLD_UUID}/DocumentsBackup/a.mp3`,
+                NEW_DOCS,
+            ),
+        ).toBe(
+            `/var/mobile/Containers/Data/Application/${OLD_UUID}/DocumentsBackup/a.mp3`,
+        );
+        expect(
+            reanchorIosSandboxPath('/storage/emulated/0/Music/a.mp3', NEW_DOCS),
+        ).toBe('/storage/emulated/0/Music/a.mp3');
+        expect(
+            reanchorIosSandboxPath(
+                `${OLD_DOCS}/download/a.mp3`,
+                '/storage/emulated/0/Android/data/app/files',
+            ),
+        ).toBe(`${OLD_DOCS}/download/a.mp3`);
+    });
+
+    it('reanchorIosSandboxUri：保留 file:// scheme、百分号编码及 ?query/#fragment，不碰 http(s)/content', () => {
+        expect(
+            reanchorIosSandboxUri(
+                `file://${OLD_DOCS}/download/%E6%99%B4%E5%A4%A9%20%231.mp3?v=2#frag`,
+                NEW_DOCS,
+            ),
+        ).toBe(
+            `file://${NEW_DOCS}/download/%E6%99%B4%E5%A4%A9%20%231.mp3?v=2#frag`,
+        );
+        expect(
+            reanchorIosSandboxUri(
+                `file://${OLD_PRIVATE_DOCS}/playlist-artwork/1-a.jpg#1700000`,
+                NEW_DOCS,
+            ),
+        ).toBe(`file://${NEW_DOCS}/playlist-artwork/1-a.jpg#1700000`);
+        expect(
+            reanchorIosSandboxUri(`${OLD_DOCS}/download/a.mp3`, NEW_DOCS),
+        ).toBe(`${NEW_DOCS}/download/a.mp3`);
+        expect(
+            reanchorIosSandboxUri('https://example.com/a.mp3', NEW_DOCS),
+        ).toBe('https://example.com/a.mp3');
+        expect(reanchorIosSandboxUri('content://media/1', NEW_DOCS)).toBe(
+            'content://media/1',
+        );
+    });
+
+    it('toLogicalIdentityPath & isSameFilePath：跨容器 UUID 归一为相同逻辑路径，Android 路径不受影响', () => {
+        expect(toLogicalIdentityPath(`${OLD_DOCS}/download/a.mp3`)).toBe(
+            'ios-documents:///download/a.mp3',
+        );
+        expect(toLogicalIdentityPath(`${NEW_DOCS}/download/a.mp3`)).toBe(
+            'ios-documents:///download/a.mp3',
+        );
+        expect(toLogicalIdentityPath(OLD_DOCS)).toBe('ios-documents://');
+        expect(toLogicalIdentityPath('/storage/emulated/0/Music/a.mp3')).toBe(
+            '/storage/emulated/0/Music/a.mp3',
+        );
+        expect(
+            isSameFilePath(
+                `file://${OLD_PRIVATE_DOCS}/download/music/x.mp3`,
+                `${NEW_DOCS}/download/music/x.mp3`,
+            ),
+        ).toBe(true);
+        expect(
+            isAtOrUnderDir(
+                filePathKey(`${OLD_DOCS}/download/a.mp3`),
+                filePathKey(NEW_DOCS),
+            ),
+        ).toBe(true);
+        expect(
+            isAtOrUnderDir(
+                filePathKey(`${OLD_DOCS}/downloadBackup/a.mp3`),
+                filePathKey(`${NEW_DOCS}/download`),
+            ),
+        ).toBe(false);
     });
 });

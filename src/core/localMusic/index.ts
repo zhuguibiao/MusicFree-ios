@@ -12,6 +12,7 @@ import {
     resolveCover as resolveCoverFile,
     readTags,
 } from '@/infra/audioTags';
+import { reanchorIosPath } from '@/infra/iosSandbox';
 import {
     checkStorageReadAccess,
     openStorageSettings,
@@ -144,12 +145,12 @@ function stringArray(a: unknown): string[] {
         : [];
 }
 
-/** 目录数组规范化：过滤非字符串 + trim + 去尾斜杠 + 丢弃空项（防空串被当作根前缀排除全部） */
+/** 目录数组规范化：过滤非字符串 + trim + iOS 沙盒重锚定 + 去尾斜杠 + 丢弃空项（防空串被当作根前缀排除全部） */
 function dirArray(a: unknown): string[] {
     return stringArray(a)
         .map(p => p.trim())
         .filter(p => p.length > 0)
-        .map(stripTrailingSlash)
+        .map(p => stripTrailingSlash(reanchorIosPath(p)))
         .filter(p => p.length > 0);
 }
 

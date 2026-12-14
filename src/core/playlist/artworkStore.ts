@@ -13,6 +13,7 @@ import {
     unlink,
 } from '@dr.pogodin/react-native-fs';
 
+import { reanchorIosPath } from '@/infra/iosSandbox';
 import { basePath } from '@/infra/paths';
 
 /** 托管封面目录 */
@@ -54,7 +55,7 @@ export async function locateLegacyArtwork(
     playlistId: string,
     sourceUri: string,
 ): Promise<string | null> {
-    const recorded = toFsPath(sourceUri);
+    const recorded = reanchorIosPath(toFsPath(sourceUri));
     const recordedName = baseName(recorded);
     const ext = rawExtensionOf(recordedName);
     const dataDir = `${basePath}/data`;
@@ -114,7 +115,7 @@ async function publish(source: string, name: string): Promise<string> {
  * 只删 ARTWORK_DIR 内的路径（越界即忽略），失败吞掉不抛，不回滚已提交的业务
  */
 export async function removeArtwork(managedUri: string): Promise<void> {
-    const path = toFsPath(managedUri);
+    const path = reanchorIosPath(toFsPath(managedUri));
     const prefix = `${ARTWORK_DIR}/`;
     if (!path.startsWith(prefix)) {
         return;

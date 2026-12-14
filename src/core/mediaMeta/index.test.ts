@@ -1,3 +1,5 @@
+import { setIosSandboxDocumentsDir } from '@/infra/iosSandbox';
+
 import { MediaMeta } from '.';
 
 import type { MusicItem } from '@/types';
@@ -545,5 +547,31 @@ describe('clearLocalFile (#674)', () => {
         meta.clearLocalFile(ref, '/storage/emulated/0/Music/100%.mp3');
 
         expect(meta.hasLocalFile(ref)).toBe(false);
+    });
+
+    it('iOS 容器 UUID 变化后 getLocalFiles 重锚定并去重，clearLocalFile 跨 UUID 清理', () => {
+        const OLD =
+            '/var/mobile/Containers/Data/Application/11111111-2222-3333-4444-555555555555/Documents';
+        const NEW =
+            '/var/mobile/Containers/Data/Application/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE/Documents';
+        setIosSandboxDocumentsDir(NEW);
+        try {
+            seedStored(ref.platform, ref.id, {
+                downloadData: {
+                    path: `${OLD}/download/song.mp3`,
+                    quality: 'high',
+                },
+                localPath: `${NEW}/download/song.mp3`,
+            });
+
+            expect(meta.getLocalFiles(ref)).toEqual([
+                { path: `${NEW}/download/song.mp3`, quality: 'high' },
+            ]);
+
+            meta.clearLocalFile(ref, `${NEW}/download/song.mp3`);
+            expect(meta.hasLocalFile(ref)).toBe(false);
+        } finally {
+            setIosSandboxDocumentsDir('');
+        }
     });
 });

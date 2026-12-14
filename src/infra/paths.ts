@@ -12,6 +12,8 @@ import { createMMKV } from 'react-native-mmkv';
 
 import { os } from '@/infra/device';
 
+import { setIosSandboxDocumentsDir } from './iosSandbox';
+
 /**
  * 外部私有目录能否放 MMKV：部分模拟器（如雷电）上它可能为 null 或无法 mmap，
  * MMKV 照样建出实例、写入时才抛错，启动装配随之中断（#740）。故先建个探针写一次
@@ -39,6 +41,10 @@ export const basePath =
     os !== 'ios' && canStoreIn(ExternalDirectoryPath)
         ? ExternalDirectoryPath
         : DocumentDirectoryPath;
+
+if (os === 'ios') {
+    setIosSandboxDocumentsDir(basePath);
+}
 
 /**
  * **默认**下载目录（app 私有根下的 download/）：免权限、卸载即删

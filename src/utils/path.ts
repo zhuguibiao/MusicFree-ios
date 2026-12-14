@@ -65,8 +65,91 @@ export function stripFileScheme(path: string): string {
 }
 
 /**
+ * iOS App 沙盒 Documents 目录前缀：覆盖升级或 7 天自签重装时容器 UUID 会变化。
+ * 同时覆盖真机（`/var/mobile/...`、`/private/var/mobile/...`）、模拟器
+ * （`.../data/Containers/Data/Application/<UUID>/Documents`）及 Apple Silicon Mac
+ * 运行 iOS App（`.../Library/Containers/<UUID>/Data/Documents`）
+ */
+const IOS_SANDBOX_DOCUMENTS_PATTERN =
+    /^(\/(?:.*?\/)?(?:Containers\/Data\/Application\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/Documents|Library\/Containers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/Data\/Documents))(\/.*)?$/i;
+
+/** iOS 沙盒 Documents 路径的逻辑身份根（仅用于跨容器刷新稳定的身份哈希 / 等价判定） */
+const IOS_SANDBOX_LOGICAL_ROOT = 'ios-documents://';
+
+/**
+ * 将 iOS 沙盒 Documents 下的裸绝对路径重锚定到当前容器的 `currentDocumentsDir`；
+ * 非 iOS 沙盒路径、或 `currentDocumentsDir` 本身不是 iOS 沙盒目录时原样返回
+ */
+export function reanchorIosSandboxPath(
+    path: string,
+    currentDocumentsDir: string,
+): string {
+    const root = normalizeAbsoluteDir(currentDocumentsDir);
+    if (!root || !IOS_SANDBOX_DOCUMENTS_PATTERN.test(root)) {
+        return path;
+    }
+    const match = IOS_SANDBOX_DOCUMENTS_PATTERN.exec(path);
+    if (!match) {
+        return path;
+    }
+    const suffix = match[2] ?? '';
+    return match[1] === root ? path : `${root}${suffix}`;
+}
+
+/**
+ * 将 iOS 沙盒 Documents 下的 `file://` URI 或裸绝对路径重锚定到当前容器的 `currentDocumentsDir`；
+ * `file://` URI 会保留原 scheme、子路径百分号编码及 `?query`/`#fragment` 后缀，非本地沙盒地址原样返回
+ */
+export function reanchorIosSandboxUri(
+    uriOrPath: string,
+    currentDocumentsDir: string,
+): string {
+    if (/^file:\/\//i.test(uriOrPath)) {
+        const root = normalizeAbsoluteDir(currentDocumentsDir);
+        if (!root || !IOS_SANDBOX_DOCUMENTS_PATTERN.test(root)) {
+            return uriOrPath;
+        }
+        const scheme = uriOrPath.slice(0, 'file://'.length);
+        const rest = uriOrPath.slice('file://'.length);
+        const hash = rest.indexOf('#');
+        const query = rest.indexOf('?');
+        const suffixStart = Math.min(
+            hash < 0 ? rest.length : hash,
+            query < 0 ? rest.length : query,
+        );
+        const rawPath = rest.slice(0, suffixStart);
+        const uriSuffix = rest.slice(suffixStart);
+        const match = IOS_SANDBOX_DOCUMENTS_PATTERN.exec(rawPath);
+        if (!match) {
+            return uriOrPath;
+        }
+        const encodedRoot = root.split('/').map(encodeURIComponent).join('/');
+        const nextPath = `${encodedRoot}${match[2] ?? ''}`;
+        return nextPath === rawPath
+            ? uriOrPath
+            : `${scheme}${nextPath}${uriSuffix}`;
+    }
+    return reanchorIosSandboxPath(uriOrPath, currentDocumentsDir);
+}
+
+/**
+ * 将 iOS 沙盒 Documents 绝对路径折叠为与容器 UUID 无关的逻辑路径
+ * （`ios-documents:///<subpath>`，Documents 根本身为 `ios-documents://`）；
+ * 非 iOS 沙盒路径原样返回，保证 Android 路径与上游完全一致
+ */
+export function toLogicalIdentityPath(path: string): string {
+    const match = IOS_SANDBOX_DOCUMENTS_PATTERN.exec(path);
+    if (!match) {
+        return path;
+    }
+    const subpath = match[2] && match[2] !== '/' ? match[2] : '';
+    return `${IOS_SANDBOX_LOGICAL_ROOT}${subpath}`;
+}
+
+/**
  * 生成用于「是否同一本地文件」比对的规范键（仅用于等价比较，不替代原始路径展示或读写）：
- * 剥离 `file://`、去尾斜杠，并将 `/sdcard/...` 等主存储别名按段边界对齐到 `/storage/emulated/0/...`
+ * 剥离 `file://`、去尾斜杠，并将 `/sdcard/...` 等主存储别名按段边界对齐到 `/storage/emulated/0/...`，
+ * 同时把 iOS 沙盒 Documents 路径折叠到容器 UUID 无关的逻辑根
  */
 export function filePathKey(path: string): string {
     const bare = stripTrailingSlash(stripFileScheme(path.trim()));
@@ -75,10 +158,10 @@ export function filePathKey(path: string): string {
             return ANDROID_PRIMARY_STORAGE + bare.slice(alias.length);
         }
     }
-    return bare;
+    return toLogicalIdentityPath(bare);
 }
 
-/** 两个路径字符串（含 `file://` 或 `/sdcard` 别名差异）是否指向同一本地文件位置 */
+/** 两个路径字符串（含 `file://`、`/sdcard` 别名或 iOS 容器 UUID 差异）是否指向同一本地文件位置 */
 export function isSameFilePath(a: string, b: string): boolean {
     return a === b || filePathKey(a) === filePathKey(b);
 }

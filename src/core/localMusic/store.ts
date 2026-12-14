@@ -7,6 +7,7 @@
 import { atom } from 'jotai';
 import { atomWithLazy, selectAtom } from 'jotai/utils';
 
+import { reanchorIosPath, reanchorIosUri } from '@/infra/iosSandbox';
 import { getObject, getOrCreateMMKV } from '@/infra/storage';
 import { publishToUi, readLatest } from '@/infra/uiMirror';
 import { coerceMusicItem } from '@/utils/media';
@@ -96,6 +97,47 @@ function validateLibrary(raw: unknown): LocalLibrary | null {
     return lib;
 }
 
+/** iOS 容器 UUID 变化后重锚定缓存快照中的路径键、item.url 与目录字段；无变化时原样返回 */
+function reanchorLibrary(lib: LocalLibrary): LocalLibrary {
+    let changed = false;
+    const musicByPath: LocalLibrary['musicByPath'] = {};
+    for (const [rawPath, item] of Object.entries(lib.musicByPath)) {
+        const path = reanchorIosPath(rawPath);
+        const url = item.url ? reanchorIosUri(item.url) : item.url;
+        if (path !== rawPath || url !== item.url) {
+            changed = true;
+        }
+        musicByPath[path] = url === item.url ? item : { ...item, url };
+    }
+    const files: LocalLibrary['files'] = {};
+    for (const [rawPath, meta] of Object.entries(lib.files)) {
+        const path = reanchorIosPath(rawPath);
+        const folderPath =
+            typeof meta.folderPath === 'string'
+                ? reanchorIosPath(meta.folderPath)
+                : meta.folderPath;
+        const coverPath =
+            typeof meta.coverPath === 'string'
+                ? reanchorIosUri(meta.coverPath)
+                : meta.coverPath;
+        if (
+            path !== rawPath ||
+            folderPath !== meta.folderPath ||
+            coverPath !== meta.coverPath
+        ) {
+            changed = true;
+            files[path] = {
+                ...meta,
+                folderPath,
+                ...(coverPath !== undefined ? { coverPath } : {}),
+            };
+        } else {
+            files[path] = meta;
+        }
+    }
+    return changed ? { version: lib.version, musicByPath, files } : lib;
+}
+
 /** libraryAtom 惰性初值：首次读取时同步 hydrate；无 key/损坏/读失败 → null（无有效快照）；有效 → library（含空库） */
 function hydrateLibrary(): LocalLibrary | null {
     try {
@@ -103,9 +145,10 @@ function hydrateLibrary(): LocalLibrary | null {
         if (!store.contains(LOCAL_LIBRARY_KEY)) {
             return null;
         }
-        return validateLibrary(
+        const validated = validateLibrary(
             getObject<LocalLibrary>(store, LOCAL_LIBRARY_KEY),
         );
+        return validated ? reanchorLibrary(validated) : null;
     } catch {
         return null;
     }

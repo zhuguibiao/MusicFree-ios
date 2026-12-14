@@ -3,6 +3,7 @@
  * 只认干净格式、不含任何 legacy 知识；MMKV 实例由调用方经 getOrCreateMMKV 提供
  * 读先 getString 再解析以区分 missing 与损坏；写失败（序列化/set）向上抛，不吞用户资产
  */
+import { reanchorIosUri } from '@/infra/iosSandbox';
 import { isFiniteNumber, isNonEmptyString, isRecord } from '@/utils/guards';
 import { safeParse } from '@/utils/json';
 
@@ -97,11 +98,40 @@ function readClassified<T>(
     return { status: 'valid', value: parsed, raw };
 }
 
-/** 读歌单索引摘要 */
+/** 读歌单索引摘要（iOS 容器 UUID 变化后同步重锚定持久化的封面 file:// URI） */
 export function readIndex(
     mmkv: MmkvReader,
 ): PlaylistStorageRead<StoredPlaylistSummary[]> {
-    return readClassified(mmkv, PLAYLIST_DATA_KEY, isSummaryArray);
+    const result = readClassified(mmkv, PLAYLIST_DATA_KEY, isSummaryArray);
+    if (result.status !== 'valid') {
+        return result;
+    }
+    let changed = false;
+    const summaries = result.value.map(summary => {
+        const artwork =
+            summary.artwork !== undefined
+                ? reanchorIosUri(summary.artwork)
+                : undefined;
+        const legacyArtworkSource =
+            summary.legacyArtworkSource !== undefined
+                ? reanchorIosUri(summary.legacyArtworkSource)
+                : undefined;
+        if (
+            artwork === summary.artwork &&
+            legacyArtworkSource === summary.legacyArtworkSource
+        ) {
+            return summary;
+        }
+        changed = true;
+        return {
+            ...summary,
+            ...(artwork !== undefined ? { artwork } : {}),
+            ...(legacyArtworkSource !== undefined
+                ? { legacyArtworkSource }
+                : {}),
+        };
+    });
+    return changed ? { ...result, value: summaries } : result;
 }
 
 /** 读单个歌单的曲目 */

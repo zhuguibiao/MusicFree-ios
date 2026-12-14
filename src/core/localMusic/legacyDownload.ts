@@ -12,6 +12,7 @@
 import { exists, moveFile, readDir, stat } from '@dr.pogodin/react-native-fs';
 
 import { readTags, writeTags } from '@/infra/audioTags';
+import { reanchorIosPath } from '@/infra/iosSandbox';
 import { defaultDownloadDir } from '@/infra/paths';
 import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 import { getMountedVolumeRoots } from '@/infra/storageVolumes';
@@ -274,7 +275,7 @@ async function existingLegacyFiles(
     paths: readonly string[],
 ): Promise<LegacyFile[]> {
     const files: LegacyFile[] = [];
-    for (const path of paths) {
+    for (const path of new Set(paths.map(reanchorIosPath))) {
         const name = parseLegacyDownloadName(path);
         const present = await exists(path)
             .then(async found => found || !(await isReachable(path)))

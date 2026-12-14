@@ -6,6 +6,7 @@ import CryptoJS from 'crypto-js';
 
 import { parseEmbeddedIdentity } from '@/utils/embeddedIdentity';
 import { LOCAL_MEDIA_PLATFORM, localPathToUri } from '@/utils/media';
+import { toLogicalIdentityPath } from '@/utils/path';
 
 import type { LocalFileMeta } from './types';
 import type { AudioTagSnapshot } from '@/infra/audioTags';
@@ -14,12 +15,13 @@ import type { MediaRef, MusicItem } from '@/types';
 
 /**
  * 文件路径 → 本地扫描身份：镜像原生的 id 算法（canonical 绝对路径 UTF-8 字节 MD5、小写 hex）
- * 算法已在 NativeMediaScanner spec 冻结；此处复现是为了归化 / 删文件时能对齐扫描侧同一身份
+ * iOS 沙盒 Documents 路径先经 `toLogicalIdentityPath` 剥离容器 UUID，确保覆盖升级 / 7 天重签后身份稳定；
+ * Android 路径原样透传，与 NativeMediaScanner spec 冻结算法完全一致
  */
 export function localRefOfPath(path: string): MediaRef {
     return {
         platform: LOCAL_MEDIA_PLATFORM,
-        id: CryptoJS.MD5(path).toString(),
+        id: CryptoJS.MD5(toLogicalIdentityPath(path)).toString(),
     };
 }
 

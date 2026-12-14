@@ -3,6 +3,8 @@
  * 解析不出合法路径时必须回默认目录——把一个拼不出路径的值递给原生，
  * 换来的是一堆无从解释的下载失败
  */
+import { setIosSandboxDocumentsDir } from '@/infra/iosSandbox';
+
 import {
     isDefaultDownloadDir,
     isUsableDownloadDir,
@@ -45,6 +47,21 @@ describe('resolveDownloadDir', () => {
         expect(resolveDownloadDir(configWith('Music'))).toBe('/data/download');
         expect(resolveDownloadDir(configWith('/'))).toBe('/data/download');
         expect(resolveDownloadDir(configWith('   '))).toBe('/data/download');
+    });
+
+    it('iOS 容器 UUID 变化后重锚定沙盒内自定义下载目录', () => {
+        const OLD =
+            '/var/mobile/Containers/Data/Application/11111111-2222-3333-4444-555555555555/Documents';
+        const NEW =
+            '/var/mobile/Containers/Data/Application/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE/Documents';
+        setIosSandboxDocumentsDir(NEW);
+        try {
+            expect(
+                resolveDownloadDir(configWith(`${OLD}/download/music/`)),
+            ).toBe(`${NEW}/download/music`);
+        } finally {
+            setIosSandboxDocumentsDir('');
+        }
     });
 });
 

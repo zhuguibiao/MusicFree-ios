@@ -5,6 +5,7 @@
  * 的地方都经这里问，别自己拼——用户随时可以把它改到任意目录
  * 「能不能写」不在这里判：那要碰盘，走 `infra/fileSystem` 的 ensureWritableDir
  */
+import { reanchorIosPath } from '@/infra/iosSandbox';
 import { defaultDownloadDir } from '@/infra/paths';
 import { normalizeAbsoluteDir, stripTrailingSlash } from '@/utils/path';
 
@@ -22,7 +23,7 @@ export function resolveDownloadDir(config: IConfig): string {
     const raw = config.get('basic.downloadPath');
     const configured = typeof raw === 'string' ? raw.trim() : '';
     return isUsableDownloadDir(configured)
-        ? stripTrailingSlash(configured)
+        ? stripTrailingSlash(reanchorIosPath(configured))
         : defaultDownloadDir;
 }
 

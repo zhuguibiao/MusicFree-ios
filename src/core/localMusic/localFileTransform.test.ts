@@ -1,4 +1,5 @@
 import {
+    localRefOfPath,
     serializeKnownFingerprints,
     toFileMeta,
     toMusicItem,
@@ -193,5 +194,23 @@ describe('旧标签码表逐文件打戳与失效', () => {
             '/done.mp3': '1:2',
             '/failed.mp3': '',
         });
+    });
+});
+
+describe('localRefOfPath', () => {
+    it('iOS 沙盒容器 UUID 变化后同一相对路径产出相同本地曲目 id', () => {
+        const a = localRefOfPath(
+            '/var/mobile/Containers/Data/Application/11111111-2222-3333-4444-555555555555/Documents/download/song.mp3',
+        );
+        const b = localRefOfPath(
+            '/private/var/mobile/Containers/Data/Application/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE/Documents/download/song.mp3',
+        );
+        expect(a).toEqual(b);
+    });
+
+    it('Android 路径保持直接按原路径哈希', () => {
+        const a = localRefOfPath('/storage/emulated/0/Music/a.mp3');
+        const b = localRefOfPath('/storage/emulated/0/Music/b.mp3');
+        expect(a.id).not.toBe(b.id);
     });
 });

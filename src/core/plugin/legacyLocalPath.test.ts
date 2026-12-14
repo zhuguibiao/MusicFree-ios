@@ -1,3 +1,5 @@
+import { setIosSandboxDocumentsDir } from '@/infra/iosSandbox';
+
 import { localFileUriOf } from './legacyLocalPath';
 
 import type { MusicItem } from '@/types';
@@ -49,5 +51,31 @@ describe('localFileUriOf', () => {
         expect(
             localFileUriOf({ ...base, $: 'x' } as unknown as MusicItem),
         ).toBeUndefined();
+    });
+
+    it('iOS 容器 UUID 变化后同步重锚定 item.url 与 0.x 的 $.localPath', () => {
+        const OLD =
+            '/var/mobile/Containers/Data/Application/11111111-2222-3333-4444-555555555555/Documents';
+        const NEW =
+            '/var/mobile/Containers/Data/Application/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE/Documents';
+        setIosSandboxDocumentsDir(NEW);
+        try {
+            expect(
+                localFileUriOf({
+                    ...base,
+                    url: `file://${OLD}/download/a%20b.mp3`,
+                } as unknown as MusicItem),
+            ).toBe(`file://${NEW}/download/a%20b.mp3`);
+            expect(
+                localFileUriOf({
+                    ...base,
+                    $: { localPath: `${OLD}/download/若 把你.wav` },
+                } as unknown as MusicItem),
+            ).toBe(
+                `file://${NEW}/download/${encodeURIComponent('若 把你.wav')}`,
+            );
+        } finally {
+            setIosSandboxDocumentsDir('');
+        }
     });
 });

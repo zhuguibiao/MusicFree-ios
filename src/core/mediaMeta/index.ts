@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
+import { reanchorIosUri } from '@/infra/iosSandbox';
 import {
     getObject,
     getOrCreateMMKV,
@@ -243,21 +244,24 @@ export class MediaMeta implements IMediaMeta, IMediaMetaTransfer {
         const stored = this.#read(ref);
         const files: { path: string; quality?: QualityKey }[] = [];
         const download = stored?.downloadData;
-        if (isNonEmptyString(download?.path)) {
+        const downloadPath = isNonEmptyString(download?.path)
+            ? reanchorIosUri(download.path)
+            : undefined;
+        if (downloadPath) {
             files.push({
-                path: download.path,
+                path: downloadPath,
                 // 音质是下载时记下的实际命中档；持久化数据可被篡改 / 跨版本漂移，非法值当未知
-                ...(isQualityKey(download.quality)
+                ...(isQualityKey(download?.quality)
                     ? { quality: download.quality }
                     : {}),
             });
         }
         // 扫描来的本地文件没有音质档概念，故不带 quality
-        if (
-            isNonEmptyString(stored?.localPath) &&
-            stored.localPath !== download?.path
-        ) {
-            files.push({ path: stored.localPath });
+        const localPath = isNonEmptyString(stored?.localPath)
+            ? reanchorIosUri(stored.localPath)
+            : undefined;
+        if (localPath && localPath !== downloadPath) {
+            files.push({ path: localPath });
         }
         return files;
     }
