@@ -11,21 +11,33 @@
 ## IPA 下载地址
 [IPA 下载地址](https://github.com/zhuguibiao/MusicFree-ios/releases)
 
-## IPA 安装
-1. AltStore（推荐）
-   - [AltStore 官网](https://faq.altstore.io/)
+## 兼容环境
+- **系统要求**：`iOS 16.4` / `iPadOS 16.4` 及以上（`arm64` 真机，iPhone + iPad 原生双端通用；Apple Silicon Mac 可通过 PlayCover 或自签以 iPad 模式运行）
+- **签名说明**：Release 页提供无签名原包（`MusicFree-v*-ios.ipa`），支持通过 AltStore / SideStore / Sideloadly / 爱思助手自签或 TrollStore 安装
+
+## IPA 安装与续签
+1. AltStore / SideStore（推荐非越狱设备，支持手机端自动续签）
+   - [AltStore 官网](https://faq.altstore.io/) / [SideStore 官网](https://sideload.org/)
    - [文字说明](https://telegra.ph/AltStore-%E4%B8%8B%E8%BC%89%E6%95%99%E5%AD%B8-03-02)
-2. Sideloadly
+2. Sideloadly / 爱思助手
    - [Sideloadly 官网](https://sideloadly.io/)
    - [文字说明](https://telegra.ph/AltStore-%E4%B8%8B%E8%BC%89%E6%95%99%E5%AD%B8-03-02)
-3. 其它自签工具……
+3. TrollStore 巨魔商店（支持巨魔的系统版本可直接永久免签安装）
 
-## 与原版 Android 1.0.1 的已知差异
-- 支持自研 iOS 原生播放引擎（后台播放、锁屏控制、歌词逐字高亮、翻译/音译、自定义主题、WebDAV / 本机「文件」导出备份、`musicfree://install` 与打开 `.js` 安装插件、从「文件」打开音频文件播放）
-- 暂未支持（iOS 原生侧待补齐或受系统限制）：原生下载管理、本地音乐库全盘扫描、均衡器（EQ）、DASH 流媒体、悬浮歌词、桌面小组件、CarPlay
+> **注意**：iOS 16+ 首次自签安装后需在系统 `设置 → 隐私与安全性 → 开发者模式` 中开启开发者模式。个人免费 Apple ID 证书 7 天到期续签时，**请勿卸载旧 App**，直接用同一账号覆盖签名安装即可——本版本支持沙盒容器路径自动重锚定，歌单、插件、已下载离线歌曲与外部导入音频均完整保留。
+
+## 功能支持与原版 Android 1.0.1 差异
+- **iOS 已支持**：
+  - 自研原生播放与磁盘缓存引擎（后台播放、锁屏与控制中心控制、HTTP 与 B 站 `.m4s` 魔数嗅探播放及断流 `Range` 自动续传）
+  - **原生离线下载管理**（多任务队列、断点续传、容器格式嗅探、TagLib 歌曲元数据与内嵌封面写入）
+  - **5 段实时均衡器（EQ）**（`MTAudioProcessingTap` + `AUNBandEQ`，支持 9 种预设与自定义频段调节）
+  - 逐字高亮歌词、翻译 / 音译、LRC 导入与歌词时间偏移调整
+  - 从系统「文件」App / 其他应用打开本地音频文件（自动持久化至沙盒 `Documents/Inbox`，重启可离线重播）
+  - 自定义主题、多语言、WebDAV 与本机「文件」导出/恢复备份、`musicfree://install` 与打开 `.js` 安装插件
+- **受 iOS 系统限制暂未提供**：本地音乐库全盘目录扫描（改用从「文件」打开导入）、系统全局桌面悬浮窗歌词、桌面小组件、CarPlay
 
 ## 插件
-- [iOS B站插件](https://raw.githubusercontent.com/zhuguibiao/m-plugins/refs/heads/main/bilibili.js)：修复原 B 站插件在 iOS 上的使用问题
+- 本版本已原生兼容官方 `MusicFreePlugins`（含原版 B 站 `.m4s` 插件）；同时保留 [iOS B站备用插件](https://raw.githubusercontent.com/zhuguibiao/m-plugins/refs/heads/main/bilibili.js) 供按需选用
 
 ## 开发与构建
 

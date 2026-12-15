@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [master, v1, dev]
+  pull_request:
+    branches: [master, v1, dev]
   workflow_dispatch:
 
 permissions:
@@ -15,8 +17,8 @@ concurrency:
 jobs:
   check:
     name: 类型 / Lint / 依赖边界 / 单测
-    # 推送时自动运行；手动运行只放行仓库拥有者
-    if: github.event_name == 'push' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
+    # 推送与 PR 时自动运行；手动运行只放行仓库拥有者
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

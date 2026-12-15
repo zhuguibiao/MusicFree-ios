@@ -11,17 +11,30 @@
 ## IPA Download
 [GitHub Releases](https://github.com/zhuguibiao/MusicFree-ios/releases)
 
-## IPA Installation
-1. AltStore (Recommended)
-   - [AltStore Official Site](https://faq.altstore.io/)
+## Compatibility
+- **Minimum OS**: `iOS 16.4` / `iPadOS 16.4` or later (`arm64` devices, universal iPhone + iPad build; also runs on Apple Silicon Macs in iPad mode)
+- **Signing**: Unsigned Release IPA (`MusicFree-v*-ios.ipa`) ready for sideloading via AltStore / SideStore / Sideloadly or permanent install via TrollStore
+
+## IPA Installation & Re-signing
+1. AltStore / SideStore (Recommended for non-jailbroken devices)
+   - [AltStore Official Site](https://faq.altstore.io/) / [SideStore Official Site](https://sideload.org/)
    - [Guide](https://telegra.ph/AltStore-%E4%B8%8B%E8%BC%89%E6%95%99%E5%AD%B8-03-02)
 2. Sideloadly
    - [Sideloadly Official Site](https://sideloadly.io/)
    - [Guide](https://telegra.ph/AltStore-%E4%B8%8B%E8%BC%89%E6%95%99%E5%AD%B8-03-02)
+3. TrollStore (Permanent installation on TrollStore-compatible iOS versions)
 
-## Known Differences vs Android v1.0.1
-- Supported on iOS: native `MFAudioEngine` playback (background audio & lock-screen controls), word-by-word lyrics & translation/romanization, custom themes, WebDAV & Files app backup export, `musicfree://install` links, opening `.js` plugins and audio files from Files.
-- Not yet implemented / platform-limited on iOS: native download manager, local music library scanner, EQ, DASH streaming, floating lyrics, home-screen widgets, CarPlay.
+> **Note**: Enable **Developer Mode** under `Settings → Privacy & Security → Developer Mode` on iOS 16+. When renewing a 7-day free Apple ID signature, **do not uninstall the existing app** — sideload directly over it with the same Apple ID. Sandbox container paths are automatically re-anchored across updates so playlists, plugins, offline downloads, and imported local audio are preserved.
+
+## Supported Features & Differences vs Android v1.0.1
+- **Supported on iOS**:
+  - Native `MFAudioEngine` streaming & disk cache (background playback, lock-screen controls, HTTP & Bilibili `.m4s` magic-byte sniffing, automatic `Range` stream recovery)
+  - **Native Download Manager** (`NativeDownloadEngine` with multi-task queue, HTTP Range resume, container sniffing, and TagLib metadata & embedded cover art)
+  - **5-Band Real-Time Equalizer (EQ)** (`MTAudioProcessingTap` + `AUNBandEQ` with 9 presets and custom band gains)
+  - Word-by-word lyrics, translation/romanization, LRC import & offset adjustment
+  - Opening external audio files from the Files app / Share Sheet (persisted into sandbox `Documents/Inbox` for offline replay across restarts)
+  - Custom themes, multi-language UI, WebDAV & Files app backup/restore, `musicfree://install` deep links, and `.js` plugin file imports
+- **Platform-limited / Not provided on iOS**: full-storage local music directory scanner (use "Open in MusicFree" from Files instead), system-wide floating lyrics overlay, home-screen widgets, CarPlay.
 
 ## Development & Build
 

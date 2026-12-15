@@ -10,7 +10,7 @@ permissions: {}
 
 jobs:
   purge:
-    if: github.repository == 'maotoumao/MusicFree'
+    if: github.repository == 'maotoumao/MusicFree' || github.repository == 'zhuguibiao/MusicFree-ios'
     runs-on: ubuntu-latest
     steps:
       - env:
