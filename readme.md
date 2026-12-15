@@ -8,8 +8,24 @@
 **更多信息请参考原项目 <https://github.com/maotoumao/MusicFree#readme>**
 > 基于 MusicFree 修改和适配的 iOS 版本，提供可用的 IPA 安装包。
 
-## IPA 下载地址
-[IPA 下载地址](https://github.com/zhuguibiao/MusicFree-ios/releases)
+## 下载 MusicFree iOS 1.0.1
+
+**[下载 IPA（20.1 MiB）](https://github.com/zhuguibiao/MusicFree-ios/releases/download/v1.0.1-ios/MusicFree-v1.0.1-ios.ipa)** · [SHA-256 校验文件](https://github.com/zhuguibiao/MusicFree-ios/releases/download/v1.0.1-ios/MusicFree-v1.0.1-ios.ipa.sha256) · [更新说明与已知问题](https://github.com/zhuguibiao/MusicFree-ios/releases/tag/v1.0.1-ios) · [全部版本](https://github.com/zhuguibiao/MusicFree-ios/releases)
+
+iPhone 和 iPad 共用同一个未签名安装包，要求 iOS 或 iPadOS 16.4 及以上版本。从 0.6.2 升级前，请先阅读下方的升级提醒。
+
+<details>
+<summary>在 macOS 上校验下载的 IPA</summary>
+
+请将 IPA 和校验文件保存到同一目录。在该目录打开终端，签名前运行以下命令。
+
+```bash
+shasum -a 256 -c MusicFree-v1.0.1-ios.ipa.sha256
+```
+
+出现 `MusicFree-v1.0.1-ios.ipa: OK` 表示文件与发布时的校验值一致。
+
+</details>
 
 ## 兼容环境
 - **系统要求**：`iOS 16.4` / `iPadOS 16.4` 及以上（`arm64` 真机，iPhone + iPad 原生双端通用；Apple Silicon Mac 可通过 PlayCover 或自签以 iPad 模式运行）
