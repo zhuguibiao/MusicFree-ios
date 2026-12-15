@@ -24,7 +24,9 @@
    - [Guide](https://telegra.ph/AltStore-%E4%B8%8B%E8%BC%89%E6%95%99%E5%AD%B8-03-02)
 3. TrollStore (Permanent installation on TrollStore-compatible iOS versions)
 
-> **Note**: Enable **Developer Mode** under `Settings → Privacy & Security → Developer Mode` on iOS 16+. When renewing a 7-day free Apple ID signature, **do not uninstall the existing app** — sideload directly over it with the same Apple ID. Sandbox container paths are automatically re-anchored across updates so playlists, plugins, offline downloads, and imported local audio are preserved.
+> On iOS 16 and later, enable **Developer Mode** in Settings → Privacy & Security → Developer Mode for self-signed installs. For renewals and updates, use the same account and app identifier to install over the existing app. **Keep the existing app installed.**
+>
+> **Before upgrading from 0.6.2**, add important downloads to a playlist and save a separate copy of the audio. The old JSON backup excludes audio. Songs may still play from playlists even if Download Manager shows zero completed downloads. Downloading them again in bulk can create duplicates.
 
 ## Supported Features & Differences vs Android v1.0.1
 - **Supported on iOS**:
