@@ -8,8 +8,24 @@
 **For more information, please refer to the original project: <https://github.com/maotoumao/MusicFree#readme>**
 > iOS adaptation based on MusicFree, providing ready-to-sideload IPA packages.
 
-## IPA Download
-[GitHub Releases](https://github.com/zhuguibiao/MusicFree-ios/releases)
+## Download MusicFree iOS 1.0.1
+
+**[Download IPA (20.1 MiB)](https://github.com/zhuguibiao/MusicFree-ios/releases/download/v1.0.1-ios/MusicFree-v1.0.1-ios.ipa)** · [SHA-256 checksum](https://github.com/zhuguibiao/MusicFree-ios/releases/download/v1.0.1-ios/MusicFree-v1.0.1-ios.ipa.sha256) · [Release notes and known issues](https://github.com/zhuguibiao/MusicFree-ios/releases/tag/v1.0.1-ios) · [All releases](https://github.com/zhuguibiao/MusicFree-ios/releases)
+
+The same unsigned IPA works on iPhone and iPad running iOS or iPadOS 16.4 or later. If you use 0.6.2, read the upgrade advice below before installing.
+
+<details>
+<summary>Verify the IPA on macOS</summary>
+
+Save the IPA and checksum file in the same folder. Open Terminal in that folder and run this command before signing the IPA.
+
+```bash
+shasum -a 256 -c MusicFree-v1.0.1-ios.ipa.sha256
+```
+
+The output `MusicFree-v1.0.1-ios.ipa: OK` confirms that the file matches the published checksum.
+
+</details>
 
 ## Compatibility
 - **Minimum OS**: `iOS 16.4` / `iPadOS 16.4` or later (`arm64` devices, universal iPhone + iPad build; also runs on Apple Silicon Macs in iPad mode)
